@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { Link, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import { removeUser } from "../store/features/authSlice";
 import { axiosInstance } from "../config/axiosInstance";
 import { toast } from "react-toastify";
@@ -12,334 +12,403 @@ import {
   FiX,
   FiUser,
   FiHeart,
-  FiBell,
   FiLogOut,
   FiShoppingBag,
+  FiPackage,
+  FiHome,
+  FiChevronDown,
 } from "react-icons/fi";
 
 const Navbar = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
+  const location = useLocation();
+
   const { isLoggedIn, user } = useSelector((state) => state.auth);
+
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
-
-  const logoutUser = async () => {
-    try {
-      let res = await axiosInstance.get("/auth/user/logout");
-      if (res) {
-        toast.success("Logged out successfully!");
-        return res.data.message;
-      }
-      console.log(res.data.message);
-    } catch (error) {
-      console.log("error in logout", error);
-      toast.error("Logout failed! Please try again.");
-    }
-  };
-
-  const toggleMobileMenu = () => {
-    setIsMobileMenuOpen(!isMobileMenuOpen);
-  };
+  const [searchQuery, setSearchQuery] = useState("");
+  const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
 
   const closeMobileMenu = () => {
     setIsMobileMenuOpen(false);
   };
 
+  const toggleMobileMenu = () => {
+    setIsMobileMenuOpen((previous) => !previous);
+  };
+
+  const handleSearch = (event) => {
+    event.preventDefault();
+
+    const query = searchQuery.trim();
+
+    if (!query) {
+      toast.info("Please enter a product name");
+      return;
+    }
+
+    navigate(`/search?query=${encodeURIComponent(query)}`);
+    closeMobileMenu();
+  };
+
+  const logoutUser = async () => {
+    try {
+      const response = await axiosInstance.get("/auth/user/logout");
+
+      if (response.data) {
+        toast.success(response.data.message || "Logged out successfully!");
+      }
+    } catch (error) {
+      console.error("Logout error:", error);
+      toast.error("Logout failed! Please try again.");
+    }
+  };
+
   const handleLogout = async () => {
     await logoutUser();
     dispatch(removeUser());
-    navigate("/auth");
+    setIsUserMenuOpen(false);
     closeMobileMenu();
+    navigate("/auth");
   };
 
   const handleBecomeSeller = () => {
     if (!isLoggedIn) {
       toast.info("Please login to become a seller");
       navigate("/auth");
-      closeMobileMenu();
     } else {
-      // Show registration form for logged-in user to update role
-      navigate("/auth", { state: { showRegister: true } });
-      closeMobileMenu();
+      navigate("/auth", {
+        state: {
+          showRegister: true,
+        },
+      });
     }
+
+    closeMobileMenu();
+  };
+
+  const openProfile = () => {
+    setIsProfileModalOpen(true);
+    setIsUserMenuOpen(false);
+    closeMobileMenu();
+  };
+
+  const isActive = (path) => {
+    return location.pathname === path;
+  };
+
+  const desktopLinkClass = (path) => {
+    return `flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition ${
+      isActive(path)
+        ? "bg-blue-100 text-blue-700"
+        : "text-gray-700 hover:bg-gray-100 hover:text-blue-600"
+    }`;
+  };
+
+  const mobileLinkClass = (path) => {
+    return `w-full flex items-center gap-4 px-4 py-3 rounded-xl font-medium transition ${
+      isActive(path)
+        ? "bg-blue-100 text-blue-700"
+        : "text-gray-700 hover:bg-gray-100"
+    }`;
   };
 
   return (
-    <nav className="bg-white shadow-lg sticky top-0 w-full z-50">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16">
-          {/* Logo */}
-          <div className="flex-shrink-0 flex items-center">
-            <h1
-              onClick={() => navigate("/")}
-              className="text-xl sm:text-2xl font-bold text-blue-600 cursor-pointer hover:text-blue-700 transition-colors"
+    <>
+      <nav className="sticky top-0 z-50 w-full border-b border-gray-200 bg-white shadow-sm">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="flex h-16 items-center justify-between gap-4">
+            <Link
+              to="/"
+              onClick={closeMobileMenu}
+              className="flex-shrink-0 text-2xl font-extrabold tracking-tight text-blue-600 transition hover:text-blue-700"
             >
               Zafirah
-            </h1>
-          </div>
+            </Link>
 
-          {/* Desktop Search Bar */}
-          <div className="hidden md:flex flex-1 justify-center px-4 lg:px-8">
-            <div className="w-full max-w-md lg:max-w-lg">
-              <div className="relative">
+            <form
+              onSubmit={handleSearch}
+              className="hidden max-w-xl flex-1 md:flex"
+            >
+              <div className="relative w-full">
+                <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+
                 <input
-                  id="search"
-                  className="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg leading-5 bg-gray-50 placeholder-gray-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent sm:text-sm transition-all duration-200"
-                  placeholder="Search products..."
                   type="search"
+                  value={searchQuery}
+                  onChange={(event) => setSearchQuery(event.target.value)}
+                  placeholder="Search products..."
+                  className="w-full rounded-xl border border-gray-300 bg-gray-50 py-2.5 pl-10 pr-4 text-sm outline-none transition focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-100"
                 />
-                <div className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
-                  <FiSearch className="h-4 w-4 text-gray-400" />
-                </div>
               </div>
-            </div>
-          </div>
+            </form>
 
-          {/* Desktop Navigation */}
-          <div className="hidden md:flex items-center space-x-2 lg:space-x-4">
-            {/* Cart */}
-            <Link
-              to="/cart"
-              className="flex items-center px-3 py-2 text-gray-700 hover:text-blue-600 hover:bg-blue-50 rounded-lg font-medium transition-all duration-200"
-            >
-              <FiShoppingCart className="w-5 h-5 mr-2" />
-              <span className="hidden lg:inline">Cart</span>
-            </Link>
+            <div className="hidden items-center gap-1 lg:flex">
+              <Link to="/" className={desktopLinkClass("/")}>
+                <FiHome className="h-4 w-4" />
+                Home
+              </Link>
 
-            {/* Auth Buttons */}
-            {!isLoggedIn && (
-              <button
-                onClick={() => navigate("/auth")}
-                className="flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-700 transition-colors duration-200"
-              >
-                <FiUser className="w-4 h-4 mr-2" />
-                Login
-              </button>
-            )}
+              <Link to="/wishlist" className={desktopLinkClass("/wishlist")}>
+                <FiHeart className="h-4 w-4" />
+                Wishlist
+              </Link>
 
-            {/* Seller Button */}
-            {user?.role === "seller" ? (
-              <button
-                onClick={() => navigate("/seller")}
-                className="flex items-center px-4 py-2 bg-green-600 text-white rounded-lg font-semibold hover:bg-green-700 transition-colors duration-200"
-              >
-                <FiShoppingBag className="w-4 h-4 mr-2" />
-                <span className="hidden lg:inline">Sell</span>
-              </button>
-            ) : (
-              <button
-                onClick={handleBecomeSeller}
-                className="flex items-center px-3 py-2 text-green-600 hover:text-green-700 hover:bg-green-50 rounded-lg font-medium transition-all duration-200"
-              >
-                <FiShoppingBag className="w-4 h-4 mr-2" />
-                <span className="hidden lg:inline">Become Seller</span>
-              </button>
-            )}
-
-            {/* Profile Button */}
-            {user && (
-              <button
-                onClick={() => setIsProfileModalOpen(true)}
-                className="flex items-center px-3 py-2 text-slate-700 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg font-medium transition-all duration-200"
-              >
-                <FiUser className="w-5 h-5 mr-2" />
-                <span className="hidden lg:inline">Profile</span>
-              </button>
-            )}
-
-            {/* Logout Button */}
-            {user && (
-              <button
-                onClick={handleLogout}
-                className="flex items-center px-4 py-2 bg-red-600 text-white rounded-lg font-semibold hover:bg-red-700 transition-colors duration-200"
-              >
-                <FiLogOut className="w-4 h-4 mr-2" />
-                <span className="hidden lg:inline">Logout</span>
-              </button>
-            )}
-          </div>
-
-          {/* Mobile menu button */}
-          <div className="md:hidden flex items-center space-x-2">
-            {/* Mobile Cart Icon */}
-            <Link
-              to="/cart"
-              className="p-2 rounded-lg text-gray-700 hover:text-blue-600 hover:bg-blue-50 transition-all duration-200"
-            >
-              <FiShoppingCart className="h-6 w-6" />
-            </Link>
-
-            {/* Hamburger Menu */}
-            <button
-              onClick={toggleMobileMenu}
-              className="p-2 rounded-lg text-gray-700 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all duration-200"
-            >
-              {isMobileMenuOpen ? (
-                <FiX className="h-6 w-6" />
-              ) : (
-                <FiMenu className="h-6 w-6" />
+              {isLoggedIn && (
+                <Link to="/orders" className={desktopLinkClass("/orders")}>
+                  <FiPackage className="h-4 w-4" />
+                  Orders
+                </Link>
               )}
-            </button>
-          </div>
-        </div>
 
-        {/* Mobile Search Bar */}
-        <div className="md:hidden px-4 pb-4">
-          <div className="relative">
-            <input
-              className="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg leading-5 bg-gray-50 placeholder-gray-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm transition-all duration-200"
-              placeholder="Search products..."
-              type="search"
-            />
-            <div className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
-              <FiSearch className="h-4 w-4 text-gray-400" />
+              <Link to="/cart" className={desktopLinkClass("/cart")}>
+                <FiShoppingCart className="h-4 w-4" />
+                Cart
+              </Link>
+            </div>
+
+            <div className="hidden items-center gap-2 md:flex">
+              {!isLoggedIn ? (
+                <button
+                  onClick={() => navigate("/auth")}
+                  className="flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700"
+                >
+                  <FiUser className="h-4 w-4" />
+                  Login
+                </button>
+              ) : (
+                <>
+                  {user?.role === "seller" ? (
+                    <button
+                      onClick={() => navigate("/seller")}
+                      className="flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700"
+                    >
+                      <FiShoppingBag className="h-4 w-4" />
+                      Seller
+                    </button>
+                  ) : (
+                    <button
+                      onClick={handleBecomeSeller}
+                      className="flex items-center gap-2 rounded-xl border border-emerald-600 px-3 py-2.5 text-sm font-semibold text-emerald-600 transition hover:bg-emerald-50"
+                    >
+                      <FiShoppingBag className="h-4 w-4" />
+                      Become Seller
+                    </button>
+                  )}
+
+                  <div className="relative">
+                    <button
+                      onClick={() =>
+                        setIsUserMenuOpen((previous) => !previous)
+                      }
+                      className="flex items-center gap-2 rounded-xl border border-gray-200 px-3 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50"
+                    >
+                      <FiUser className="h-4 w-4" />
+                      <span className="max-w-20 truncate">
+                        {user?.username || "Account"}
+                      </span>
+                      <FiChevronDown className="h-4 w-4" />
+                    </button>
+
+                    {isUserMenuOpen && (
+                      <div className="absolute right-0 top-14 w-48 rounded-xl border border-gray-200 bg-white p-2 shadow-xl">
+                        <button
+                          onClick={openProfile}
+                          className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm text-gray-700 transition hover:bg-gray-100"
+                        >
+                          <FiUser />
+                          My Profile
+                        </button>
+
+                        <Link
+                          to="/orders"
+                          onClick={() => setIsUserMenuOpen(false)}
+                          className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-gray-700 transition hover:bg-gray-100"
+                        >
+                          <FiPackage />
+                          My Orders
+                        </Link>
+
+                        <button
+                          onClick={handleLogout}
+                          className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm text-red-600 transition hover:bg-red-50"
+                        >
+                          <FiLogOut />
+                          Logout
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+
+            <div className="flex items-center gap-1 md:hidden">
+              <Link
+                to="/cart"
+                onClick={closeMobileMenu}
+                className="rounded-lg p-2 text-gray-700 transition hover:bg-gray-100 hover:text-blue-600"
+              >
+                <FiShoppingCart className="h-6 w-6" />
+              </Link>
+
+              <button
+                onClick={toggleMobileMenu}
+                className="rounded-lg p-2 text-gray-700 transition hover:bg-gray-100"
+                aria-label="Toggle menu"
+              >
+                {isMobileMenuOpen ? (
+                  <FiX className="h-6 w-6" />
+                ) : (
+                  <FiMenu className="h-6 w-6" />
+                )}
+              </button>
             </div>
           </div>
-        </div>
 
-        {/* Mobile Menu */}
-        <div
-          className={`md:hidden transition-all duration-500 ease-in-out ${
-            isMobileMenuOpen
-              ? "max-h-screen opacity-100"
-              : "max-h-0 opacity-0 overflow-hidden"
-          }`}
-        >
-          <div className="px-4 pt-2 pb-6 space-y-3 bg-gradient-to-br from-slate-50 to-indigo-50 border-t-2 border-slate-200 rounded-b-3xl shadow-inner">
-            {/* User Info */}
-            {user && (
-              <div className="flex items-center space-x-3 px-4 py-3 bg-white rounded-2xl shadow-md border border-slate-200">
-                <div className="w-10 h-10 bg-gradient-to-br from-indigo-600 to-purple-600 rounded-full flex items-center justify-center">
-                  <span className="text-white font-bold">
+          <form
+            onSubmit={handleSearch}
+            className="mb-4 flex md:hidden"
+          >
+            <div className="relative w-full">
+              <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(event) => setSearchQuery(event.target.value)}
+                placeholder="Search products..."
+                className="w-full rounded-xl border border-gray-300 bg-gray-50 py-2.5 pl-10 pr-4 text-sm outline-none transition focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-100"
+              />
+            </div>
+          </form>
+
+          {isMobileMenuOpen && (
+            <div className="border-t border-gray-200 py-4 md:hidden">
+              {user && (
+                <div className="mb-4 flex items-center gap-3 rounded-xl bg-gray-50 p-4">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-full bg-blue-600 text-lg font-bold text-white">
                     {user?.username?.charAt(0)?.toUpperCase() ||
                       user?.email?.charAt(0)?.toUpperCase() ||
                       "U"}
-                  </span>
+                  </div>
+
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold text-gray-800">
+                      {user?.username || "User"}
+                    </p>
+                    <p className="truncate text-sm text-gray-500">
+                      {user?.email}
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <p className="font-bold text-slate-800">
-                    {user?.username || "User"}
-                  </p>
-                  <p className="text-sm text-slate-600">{user?.email}</p>
-                </div>
-              </div>
-            )}
+              )}
 
-            {!isLoggedIn && (
-              <button
-                onClick={() => {
-                  navigate("/auth");
-                  closeMobileMenu();
-                }}
-                className="w-full flex items-center px-5 py-4 text-left bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white rounded-2xl font-bold transition-all duration-300 shadow-lg"
-              >
-                <FiUser className="w-6 h-6 mr-4" />
-                Sign In / Sign Up
-              </button>
-            )}
+              <div className="space-y-2">
+                <Link
+                  to="/"
+                  onClick={closeMobileMenu}
+                  className={mobileLinkClass("/")}
+                >
+                  <FiHome className="h-5 w-5" />
+                  Home
+                </Link>
 
-            {/* Wishlist */}
-            <button
-              onClick={() => {
-                navigate("/wishlist");
-                closeMobileMenu();
-              }}
-              className="w-full flex items-center px-5 py-4 text-left text-pink-600 hover:text-pink-700 hover:bg-pink-50 rounded-2xl font-semibold transition-all duration-300 border-2 border-pink-200"
-            >
-              <FiHeart className="w-6 h-6 mr-4" />
-              My Wishlist
-              <div className="ml-auto bg-pink-500 text-white text-xs font-bold px-2 py-1 rounded-full">
-                2
-              </div>
-            </button>
+                <Link
+                  to="/wishlist"
+                  onClick={closeMobileMenu}
+                  className={mobileLinkClass("/wishlist")}
+                >
+                  <FiHeart className="h-5 w-5" />
+                  My Wishlist
+                </Link>
 
-            {user?.role === "seller" ? (
-              <button
-                onClick={() => {
-                  navigate("/seller");
-                  closeMobileMenu();
-                }}
-                className="w-full flex items-center px-5 py-4 text-left bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white rounded-2xl font-bold transition-all duration-300 shadow-lg"
-              >
-                <FiShoppingBag className="w-6 h-6 mr-4" />
-                Seller Dashboard
-              </button>
-            ) : (
-              <button
-                onClick={handleBecomeSeller}
-                className="w-full flex items-center px-5 py-4 text-left text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 rounded-2xl font-semibold transition-all duration-300 border-2 border-emerald-200"
-              >
-                <FiShoppingBag className="w-6 h-6 mr-4" />
-                Become a Seller
-              </button>
-            )}
+                {isLoggedIn && (
+                  <Link
+                    to="/orders"
+                    onClick={closeMobileMenu}
+                    className={mobileLinkClass("/orders")}
+                  >
+                    <FiPackage className="h-5 w-5" />
+                    My Orders
+                  </Link>
+                )}
 
-            {/* Profile */}
-            {user && (
-              <button
-                onClick={() => {
-                  setIsProfileModalOpen(true);
-                  closeMobileMenu();
-                }}
-                className="w-full flex items-center px-5 py-4 text-left text-slate-700 hover:text-indigo-600 hover:bg-indigo-50 rounded-2xl font-semibold transition-all duration-300 border-2 border-slate-200"
-              >
-                <FiUser className="w-6 h-6 mr-4" />
-                My Profile
-              </button>
-            )}
+                <Link
+                  to="/cart"
+                  onClick={closeMobileMenu}
+                  className={mobileLinkClass("/cart")}
+                >
+                  <FiShoppingCart className="h-5 w-5" />
+                  My Cart
+                </Link>
 
-            {/* Notifications */}
-            {user && (
-              <button className="w-full flex items-center px-5 py-4 text-left text-slate-700 hover:text-indigo-600 hover:bg-indigo-50 rounded-2xl font-semibold transition-all duration-300 border-2 border-slate-200">
-                <FiBell className="w-6 h-6 mr-4" />
-                Notifications
-                <div className="ml-auto bg-red-500 text-white text-xs font-bold px-2 py-1 rounded-full">
-                  3
-                </div>
-              </button>
-            )}
+                {!isLoggedIn && (
+                  <button
+                    onClick={() => {
+                      navigate("/auth");
+                      closeMobileMenu();
+                    }}
+                    className="flex w-full items-center gap-4 rounded-xl bg-blue-600 px-4 py-3 text-left font-semibold text-white transition hover:bg-blue-700"
+                  >
+                    <FiUser className="h-5 w-5" />
+                    Login / Register
+                  </button>
+                )}
 
-            {user && (
-              <button
-                onClick={handleLogout}
-                className="w-full flex items-center px-5 py-4 text-left bg-gradient-to-r from-red-500 to-rose-600 hover:from-red-600 hover:to-rose-700 text-white rounded-2xl font-bold transition-all duration-300 shadow-lg"
-              >
-                <FiLogOut className="w-6 h-6 mr-4" />
-                Sign Out
-              </button>
-            )}
+                {isLoggedIn && (
+                  <>
+                    {user?.role === "seller" ? (
+                      <button
+                        onClick={() => {
+                          navigate("/seller");
+                          closeMobileMenu();
+                        }}
+                        className="flex w-full items-center gap-4 rounded-xl bg-emerald-600 px-4 py-3 text-left font-semibold text-white transition hover:bg-emerald-700"
+                      >
+                        <FiShoppingBag className="h-5 w-5" />
+                        Seller Dashboard
+                      </button>
+                    ) : (
+                      <button
+                        onClick={handleBecomeSeller}
+                        className="flex w-full items-center gap-4 rounded-xl border border-emerald-600 px-4 py-3 text-left font-semibold text-emerald-600 transition hover:bg-emerald-50"
+                      >
+                        <FiShoppingBag className="h-5 w-5" />
+                        Become a Seller
+                      </button>
+                    )}
 
-            {/* App Info */}
-            <div className="px-4 py-3 mt-4 text-center border-t border-slate-300">
-              <p className="text-xs font-semibold text-slate-500 mb-2">
-                ✨ Trusted by thousands
-              </p>
-              <div className="flex justify-center space-x-4 text-xs text-slate-600">
-                <span className="flex items-center">
-                  <div className="w-2 h-2 bg-emerald-500 rounded-full mr-1"></div>
-                  Secure
-                </span>
-                <span className="flex items-center">
-                  <div className="w-2 h-2 bg-blue-500 rounded-full mr-1"></div>
-                  Fast
-                </span>
-                <span className="flex items-center">
-                  <div className="w-2 h-2 bg-pink-500 rounded-full mr-1"></div>
-                  Loved
-                </span>
+                    <button
+                      onClick={openProfile}
+                      className="flex w-full items-center gap-4 rounded-xl border border-gray-200 px-4 py-3 text-left font-semibold text-gray-700 transition hover:bg-gray-50"
+                    >
+                      <FiUser className="h-5 w-5" />
+                      My Profile
+                    </button>
+
+                    <button
+                      onClick={handleLogout}
+                      className="flex w-full items-center gap-4 rounded-xl bg-red-600 px-4 py-3 text-left font-semibold text-white transition hover:bg-red-700"
+                    >
+                      <FiLogOut className="h-5 w-5" />
+                      Logout
+                    </button>
+                  </>
+                )}
               </div>
             </div>
-          </div>
+          )}
         </div>
-      </div>
+      </nav>
 
-      {/* Profile Modal */}
       <ProfileModal
         isOpen={isProfileModalOpen}
         onClose={() => setIsProfileModalOpen(false)}
       />
-    </nav>
+    </>
   );
 };
 

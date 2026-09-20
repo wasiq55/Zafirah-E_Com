@@ -7,6 +7,9 @@ import ProtectedRoute from "./ProtectedRoute";
 import ProductDetail from "../pages/ProductDetail";
 import Seller from "../pages/Seller";
 import Wishlist from "../pages/Wishlist";
+import Checkout from "../pages/Checkout";
+import OrderSuccess from "../pages/OrderSuccess";
+import Orders from "../pages/Orders";
 
 const AuthRoute = () => {
   return (
@@ -15,6 +18,7 @@ const AuthRoute = () => {
       <Route path="/auth" element={<AuthPage />} />
       <Route path="/product-detail/:id" element={<ProductDetail />} />
       <Route path="/wishlist" element={<Wishlist/>} />
+      <Route path="/checkout" element={<Checkout />} />
       <Route
         path="/cart"
         element={
@@ -24,6 +28,8 @@ const AuthRoute = () => {
         }
       />
       <Route path="/seller" element={<Seller/>} />
+      <Route path="/order-success" element={<OrderSuccess />} />
+      <Route path="/orders" element={<Orders />} />
     </Routes>
   );
 };

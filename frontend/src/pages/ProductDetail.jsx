@@ -56,58 +56,120 @@ const ProductDetail = () => {
   // for payment handling
   const handlePayment = async () => {
     if (!user || !user._id) {
-      alert("You must be logged in to make a payment.");
+      toast.error("Please login first to make a payment.");
       return;
     }
+
+    if (!product || product.stock <= 0) {
+      toast.error("Product is out of stock.");
+      return;
+    }
+
     try {
       const orderData = {
-        amount: product?.price?.amount,
-        currency: product?.price?.currency,
+        amount: product.price.amount * quantity,
+        currency: product.price.currency,
         product_id: id,
         user_id: user._id,
+        quantity: quantity,
       };
 
-      let res = await createOrder(orderData);
+      const res = await createOrder(orderData);
 
-      //creating order id
-      let order_id = res.data.order.order_id;
-
-      if (res) {
-        const options = {
-          key: res.data.razorpay_key,
-          order_id: res.data.order.order_id,
-          name: "Zafirah",
-          description: "Product purchasing",
-          amount: product?.price?.amount * 100, // Convert rupees to paise for Razorpay
-          currency: product?.price?.currency,
-          handler: async (response) => {
-            let dets = {
-              razorpay_order_id: response.razorpay_order_id,
-              razorpay_payment_id: response.razorpay_payment_id,
-              razorpay_signature: response.razorpay_signature,
-              order_id: order_id,
-            };
-            let res = await axiosInstance.post("/payment/verify-payment", dets);
-            if (res) {
-              toast.success('Payment Successfull')
-            } else {
-              toast.error('Payment Failed')
-            }
-          },
-          prefill: {
-            name: "Md Wasiq Anwar",
-            contact: 7361895965,
-            email: "wasiqanwer5555@gmail.com",
-          },
-          theme: {
-            color: "blue",
-          },
-        };
-        const rzps = new window.Razorpay(options);
-        rzps.open();
+      if (!res?.data?.order?.order_id) {
+        toast.error("Invalid order response from server.");
+        console.error("Invalid order response:", res?.data);
+        return;
       }
+
+      const order_id = res.data.order.order_id;
+      const razorpayKey = res.data.razorpay_key;
+
+      if (!razorpayKey) {
+        toast.error("Razorpay key is missing.");
+        console.error("Razorpay key is missing:", res.data);
+        return;
+      }
+
+      const options = {
+        key: razorpayKey,
+        order_id: order_id,
+        name: "Zafirah",
+        description: `Product purchasing - ${product.title}`,
+        amount: product.price.amount * quantity * 100,
+        currency: product.price.currency,
+
+        handler: async (response) => {
+          try {
+            const verifyResponse = await axiosInstance.post(
+              "/payment/verify-payment",
+              {
+                razorpay_order_id: response.razorpay_order_id,
+                razorpay_payment_id: response.razorpay_payment_id,
+                razorpay_signature: response.razorpay_signature,
+                order_id: order_id,
+              }
+            );
+
+            if (verifyResponse?.data) {
+              toast.success("Payment Successful!");
+            }
+          } catch (error) {
+            console.error(
+              "Payment verification error:",
+              error.response?.data || error.message
+            );
+
+            toast.error(
+              error.response?.data?.message ||
+              "Payment verification failed."
+            );
+          }
+        },
+
+        prefill: {
+          name: user.name || "Customer",
+          contact: user.phone || "",
+          email: user.email || "",
+        },
+
+        theme: {
+          color: "#2563eb",
+        },
+
+        modal: {
+          ondismiss: () => {
+            toast.info("Payment cancelled.");
+          },
+        },
+      };
+
+      if (!window.Razorpay) {
+        toast.error("Razorpay SDK is not loaded.");
+        return;
+      }
+
+      const rzps = new window.Razorpay(options);
+
+      rzps.on("payment.failed", (response) => {
+        console.error("Razorpay payment failed:", response.error);
+        toast.error(
+          response.error?.description || "Payment failed."
+        );
+      });
+
+      rzps.open();
+
     } catch (error) {
-      console.log(error);
+      console.error(
+        "Error while generating order:",
+        error.response?.data || error.message
+      );
+
+      toast.error(
+        error.response?.data?.message ||
+        "Unable to create payment order."
+      );
     }
   };
 
@@ -166,11 +228,10 @@ const ProductDetail = () => {
                     <button
                       key={i}
                       onClick={() => setSelectedImage(i)}
-                      className={`w-20 h-20 rounded-lg overflow-hidden border-2 ${
-                        selectedImage === i
+                      className={`w-20 h-20 rounded-lg overflow-hidden border-2 ${selectedImage === i
                           ? "border-blue-600 scale-105"
                           : "border-gray-200 hover:scale-105"
-                      }`}
+                        }`}
                     >
                       <img
                         src={img}
@@ -248,11 +309,10 @@ const ProductDetail = () => {
                 </button>
                 <button
                   onClick={() => setIsWishlisted(!isWishlisted)}
-                  className={`p-3 rounded-xl border ${
-                    isWishlisted
+                  className={`p-3 rounded-xl border ${isWishlisted
                       ? "border-red-300 bg-red-50 text-red-600"
                       : "border-gray-300 hover:border-gray-400"
-                  }`}
+                    }`}
                 >
                   <Heart
                     className={

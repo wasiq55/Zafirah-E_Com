@@ -2,12 +2,18 @@ import { axiosInstance } from "../config/axiosInstance";
 
 export const createOrder = async (data) => {
   try {
-    let res = await axiosInstance.post("/payment/create-order", data);
-    if (res) {
-      return res;
-    }
+    const res = await axiosInstance.post(
+      "/payment/create-order",
+      data
+    );
+
+    return res.data;
   } catch (error) {
-    console.log("Error while generating order: ", error);
+    console.error(
+      "Error while generating order:",
+      error.response?.data || error.message
+    );
+
+    throw error;
   }
 };
-

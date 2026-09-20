@@ -9,16 +9,23 @@ const App = () => {
   const dispatch = useDispatch();
 
   useEffect(() => {
-    (async () => {
+    const getCurrentUser = async () => {
       try {
-        let me = await axiosInstance.get("/auth/me");
-        if (me) {
-          dispatch(setUser(me?.data?.user));
+        const me = await axiosInstance.get("/auth/me");
+
+      if (me?.data?.user) {
+          dispatch(setUser(me.data.user));
         }
       } catch (err) {
-        console.log("error in /me route /login first");
+        if (err.response?.status === 401) {
+          console.log("User is not logged in");
+        } else {
+          console.error("Error fetching current user:", err);
+        }
       }
-    })();
+    };
+
+    getCurrentUser();
   }, [dispatch]);
 
   return (
@@ -26,7 +33,7 @@ const App = () => {
       <Navbar />
       <AppRoute />
     </div>
-  )
-}
+  );
+};
 
-export default App
+export default App;

@@ -1,42 +1,112 @@
 const mongoose = require("mongoose");
 
-const paymentSchema = new mongoose.Schema({
-    product_id:{
-        type: mongoose.Schema.Types.ObjectId,
-        ref: "product",
-        required: true,
+const paymentSchema = new mongoose.Schema(
+  {
+    product_id: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "product",
+      required: false,
     },
+
+    items: [
+      {
+        product: {
+          type: mongoose.Schema.Types.ObjectId,
+          ref: "product",
+          required: true,
+        },
+
+        quantity: {
+          type: Number,
+          required: true,
+          min: 1,
+        },
+
+        price: {
+          type: Number,
+          required: true,
+        },
+      },
+    ],
+
     amount: {
-        type: Number,
-        required: true
+      type: Number,
+      required: true,
     },
+
     currency: {
-        type: String,
-        required: true
+      type: String,
+      required: true,
+      default: "INR",
     },
+
     status: {
-        type: String,
-        enum: ["Success","Pending","Failed"],
-        default: "Pending",
-        required: true
+      type: String,
+      enum: ["Success", "Pending", "Failed"],
+      default: "Pending",
+      required: true,
     },
+
     user: {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: 'user',
-        required: true
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "user",
+      required: true,
     },
+
     payment_id: {
-        type: String,
+      type: String,
     },
-    // FIXED: Added order_id field to store Razorpay order ID
+
     order_id: {
-        type: String,
-        required: true
-    }, 
+      type: String,
+      required: true,
+    },
+
     signature: {
-        type: String
-    }
-})
+      type: String,
+    },
+
+    deliveryAddress: {
+      fullName: {
+        type: String,
+        required: true,
+      },
+
+      phone: {
+        type: String,
+        required: true,
+      },
+
+      email: {
+        type: String,
+        required: true,
+      },
+
+      addressLine: {
+        type: String,
+        required: true,
+      },
+
+      city: {
+        type: String,
+        required: true,
+      },
+
+      state: {
+        type: String,
+        required: true,
+      },
+
+      pincode: {
+        type: String,
+        required: true,
+      },
+    },
+  },
+  {
+    timestamps: true,
+  }
+);
 
 const paymentModel = mongoose.model("payment", paymentSchema);
 
