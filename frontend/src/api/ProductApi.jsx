@@ -27,10 +27,18 @@ export const createProduct = async (data) => {
   }
 };
 
-export const fetchAllProducts = async (search = "", page = 1, limit = 20) => {
+export const fetchAllProducts = async (
+  search = "",
+  page = 1,
+  limit = 20,
+  category = ""
+) => {
   try {
     const params = new URLSearchParams();
     if (search) params.append("search", search);
+    if (category && category !== "All Products") {
+      params.append("category", category);
+    }
     params.append("page", page.toString());
     params.append("limit", limit.toString());
 
@@ -47,11 +55,25 @@ export const fetchAllProducts = async (search = "", page = 1, limit = 20) => {
 export const fetchSellerProducts = async () => {
   try {
     const res = await axiosInstance.get("/products/seller-products");
-    console.log(res);
     if (res) {
       return res.data.products;
     }
   } catch (error) {
     console.log("Error while seller products fetching: ", error);
   }
+};
+
+export const updateProduct = async (id, data) => {
+  const res = await axiosInstance.put(`/products/update-product/${id}`, data);
+  return res.data;
+};
+
+export const deleteProduct = async (id) => {
+  const res = await axiosInstance.delete(`/products/delete-product/${id}`);
+  return res.data;
+};
+
+export const addProductReview = async (id, review) => {
+  const res = await axiosInstance.post(`/products/${id}/reviews`, review);
+  return res.data;
 };

@@ -6,7 +6,7 @@ async function connectDB() {
       console.log("Database Connected Succesfully");
     });
   } catch (error) {
-    console.log("Error while DataBase Connection");
+    console.error("Error while DataBase Connection:", error.message);
   }
 }
 

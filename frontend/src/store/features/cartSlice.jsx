@@ -1,13 +1,23 @@
 import { createSlice } from "@reduxjs/toolkit";
 
+const loadCoupon = () => {
+  try {
+    return localStorage.getItem("zafirah_coupon") || "";
+  } catch {
+    return "";
+  }
+};
+
 export const cartSlice = createSlice({
   name: "cart",
   initialState: {
     items: [],
     totalItems: 0,
     totalPrice: 0,
+    couponCode: loadCoupon(),
     loading: false,
     error: null,
+    isDrawerOpen: false,
   },
   reducers: {
     setCart: (state, action) => {
@@ -92,6 +102,29 @@ export const cartSlice = createSlice({
     clearError: (state) => {
       state.error = null;
     },
+    openCartDrawer: (state) => {
+      state.isDrawerOpen = true;
+    },
+    closeCartDrawer: (state) => {
+      state.isDrawerOpen = false;
+    },
+    applyCoupon: (state, action) => {
+      const code = (action.payload || "").trim().toUpperCase();
+      state.couponCode = code;
+      try {
+        localStorage.setItem("zafirah_coupon", code);
+      } catch {
+        // Ignore storage error
+      }
+    },
+    clearCoupon: (state) => {
+      state.couponCode = "";
+      try {
+        localStorage.removeItem("zafirah_coupon");
+      } catch {
+        // Ignore storage error
+      }
+    },
   },
 });
 
@@ -104,6 +137,10 @@ export const {
   setLoading,
   setError,
   clearError,
+  openCartDrawer,
+  closeCartDrawer,
+  applyCoupon,
+  clearCoupon,
 } = cartSlice.actions;
 
 export default cartSlice.reducer;

@@ -5,15 +5,18 @@ import { toast } from "react-toastify";
 import { createOrder } from "../api/PaymentAPI";
 import { axiosInstance } from "../config/axiosInstance";
 import * as CartApi from "../api/CartApi";
-import { setCart } from "../store/features/cartSlice";
+import { setCart, applyCoupon, clearCoupon } from "../store/features/cartSlice";
+import { calculateOrderPricing } from "../utils/pricing";
 
 const Checkout = () => {
     const navigate = useNavigate();
     const dispatch = useDispatch();
 
-    const { items, totalItems, totalPrice } = useSelector(
+    const { items, totalItems, totalPrice, couponCode } = useSelector(
         (state) => state.cart
     );
+    const [couponInput, setCouponInput] = useState(couponCode || "");
+    const pricing = calculateOrderPricing(totalPrice, couponCode);
 
     const { isLoggedIn, user } = useSelector((state) => state.auth);
 
@@ -138,6 +141,7 @@ const Checkout = () => {
 
             const response = await createOrder({
                 deliveryAddress: address,
+                couponCode: pricing.couponCode,
             });
 
             if (!response?.order?.id || !response?.razorpay_key) {
@@ -161,7 +165,7 @@ const Checkout = () => {
                 },
 
                 theme: {
-                    color: "#4f46e5",
+                    color: "#3B1D0E",
                 },
 
                 handler: async (paymentResponse) => {
@@ -179,6 +183,7 @@ const Checkout = () => {
                             const updatedCart = await CartApi.getCart();
 
                             dispatch(setCart(updatedCart.cart));
+                            dispatch(clearCoupon());
 
                             toast.success("Payment successful!");
 
@@ -270,21 +275,21 @@ const Checkout = () => {
     }
 
     return (
-        <div className="min-h-screen bg-slate-50 py-8">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                <h1 className="text-3xl font-bold text-slate-800 mb-8">
+        <div className="min-h-screen w-full bg-white py-8">
+            <div className="w-full px-4 sm:px-8 lg:px-12">
+                <h1 className="text-2xl sm:text-3xl font-bold text-stone-900 mb-6">
                     Checkout
                 </h1>
 
                 <form onSubmit={handlePayment}>
                     <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                        <div className="lg:col-span-2 space-y-6">
-                            <div className="bg-white rounded-2xl border border-slate-200 p-6">
-                                <h2 className="text-xl font-semibold text-slate-800 mb-6">
+                        <div className="min-w-0 lg:col-span-2 space-y-6">
+                            <div className="bg-[#F7F6F4] rounded-2xl border border-stone-200 p-5 sm:p-6">
+                                <h2 className="text-lg font-semibold text-stone-900 mb-5">
                                     Delivery Address
                                 </h2>
 
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
                                     {[
                                         ["fullName", "Full Name", "text"],
                                         ["phone", "Phone Number", "tel"],
@@ -294,7 +299,7 @@ const Checkout = () => {
                                         ["pincode", "Pincode", "text"],
                                     ].map(([name, label, type]) => (
                                         <div key={name}>
-                                            <label className="block text-sm font-medium text-slate-700 mb-2">
+                                            <label className="block text-xs font-medium text-stone-700 mb-1.5">
                                                 {label}
                                             </label>
 
@@ -310,14 +315,14 @@ const Checkout = () => {
                                                             ? 6
                                                             : undefined
                                                 }
-                                                className="w-full border border-slate-300 rounded-lg px-4 py-3 outline-none focus:border-indigo-500"
+                                                className="w-full border border-stone-300 bg-white rounded-lg px-3.5 py-2.5 text-sm outline-none focus:border-stone-900"
                                                 placeholder={`Enter ${label.toLowerCase()}`}
                                             />
                                         </div>
                                     ))}
 
                                     <div className="md:col-span-2">
-                                        <label className="block text-sm font-medium text-slate-700 mb-2">
+                                        <label className="block text-xs font-medium text-stone-700 mb-1.5">
                                             Complete Address
                                         </label>
 
@@ -327,45 +332,45 @@ const Checkout = () => {
                                             onChange={handleChange}
                                             rows="3"
                                             placeholder="House number, street, area"
-                                            className="w-full border border-slate-300 rounded-lg px-4 py-3 outline-none focus:border-indigo-500 resize-none"
+                                            className="w-full border border-stone-300 bg-white rounded-lg px-3.5 py-2.5 text-sm outline-none focus:border-stone-900 resize-none"
                                         />
                                     </div>
                                 </div>
                             </div>
 
-                            <div className="bg-white rounded-2xl border border-slate-200 p-6">
-                                <h2 className="text-xl font-semibold text-slate-800 mb-6">
+                            <div className="bg-white rounded-2xl border border-stone-200 p-5 sm:p-6">
+                                <h2 className="text-lg font-semibold text-stone-900 mb-5">
                                     Your Products
                                 </h2>
 
-                                <div className="space-y-5">
+                                <div className="space-y-4">
                                     {items.map((item) => (
                                         <div
                                             key={item.product._id}
-                                            className="flex items-center gap-4 border-b border-slate-200 pb-5"
+                                            className="flex items-center gap-3 sm:gap-4 border-b border-stone-200 pb-4 last:border-b-0 last:pb-0"
                                         >
                                             <img
                                                 src={item.product.images?.[0]}
                                                 alt={item.product.title}
-                                                className="w-20 h-20 rounded-lg object-cover"
+                                                className="w-16 h-16 sm:w-20 sm:h-20 shrink-0 rounded-xl bg-[#F3F2F0] object-cover"
                                             />
 
-                                            <div className="flex-1">
-                                                <h3 className="font-semibold text-slate-800">
+                                            <div className="min-w-0 flex-1">
+                                                <h3 className="text-sm font-semibold text-stone-900 truncate">
                                                     {item.product.title}
                                                 </h3>
 
-                                                <p className="text-sm text-slate-500">
+                                                <p className="text-xs text-stone-500 mt-0.5">
                                                     Quantity: {item.quantity}
                                                 </p>
 
-                                                <p className="text-sm text-slate-600">
+                                                <p className="text-xs text-stone-600">
                                                     ₹{item.product.price.amount} each
                                                 </p>
                                             </div>
 
-                                            <p className="font-semibold text-slate-800">
-                                                ₹{item.product.price.amount * item.quantity}
+                                            <p className="shrink-0 text-sm font-semibold text-stone-900">
+                                                ₹{(item.product.price.amount * item.quantity).toLocaleString("en-IN")}
                                             </p>
                                         </div>
                                     ))}
@@ -374,26 +379,78 @@ const Checkout = () => {
                         </div>
 
                         <div>
-                            <div className="bg-white rounded-2xl border border-slate-200 p-6 sticky top-6">
-                                <h2 className="text-xl font-semibold text-slate-800 mb-6">
+                            <div className="bg-[#F7F6F4] rounded-2xl border border-stone-200 p-6 lg:sticky lg:top-20">
+                                <h2 className="text-lg font-semibold text-stone-900 mb-5">
                                     Order Summary
                                 </h2>
 
-                                <div className="space-y-4">
-                                    <div className="flex justify-between text-slate-600">
+                                {/* Coupon Box */}
+                                <div className="mb-5 space-y-2">
+                                    <div className="flex gap-2">
+                                        <input
+                                            type="text"
+                                            value={couponInput}
+                                            onChange={(e) => setCouponInput(e.target.value)}
+                                            placeholder="Promo code (ZAFIRAH15)"
+                                            className="min-w-0 flex-1 rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs uppercase outline-none focus:border-stone-900"
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                const code = couponInput.trim().toUpperCase();
+                                                if (code !== "ZAFIRAH15") {
+                                                    toast.error("Invalid code. Try ZAFIRAH15");
+                                                    return;
+                                                }
+                                                dispatch(applyCoupon(code));
+                                                toast.success("ZAFIRAH15 applied!");
+                                            }}
+                                            className="rounded-lg bg-stone-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-stone-800 cursor-pointer"
+                                        >
+                                            Apply
+                                        </button>
+                                    </div>
+                                    {pricing.isValidCoupon && (
+                                        <div className="flex items-center justify-between text-xs text-emerald-700">
+                                            <span><strong>{pricing.couponCode}</strong> applied</span>
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    dispatch(clearCoupon());
+                                                    setCouponInput("");
+                                                }}
+                                                className="underline cursor-pointer"
+                                            >
+                                                Remove
+                                            </button>
+                                        </div>
+                                    )}
+                                </div>
+
+                                <div className="space-y-3 text-sm">
+                                    <div className="flex justify-between text-stone-600">
                                         <span>Items ({totalItems})</span>
-                                        <span>₹{totalPrice}</span>
+                                        <span>₹{pricing.subtotal.toLocaleString("en-IN")}</span>
                                     </div>
 
-                                    <div className="flex justify-between text-slate-600">
+                                    {pricing.discountAmount > 0 && (
+                                        <div className="flex justify-between text-emerald-700 font-medium">
+                                            <span>Discount ({pricing.couponCode})</span>
+                                            <span>-₹{pricing.discountAmount.toLocaleString("en-IN")}</span>
+                                        </div>
+                                    )}
+
+                                    <div className="flex justify-between text-stone-600">
                                         <span>Shipping</span>
-                                        <span className="text-green-600">Free</span>
+                                        <span className={pricing.shippingFee === 0 ? "text-emerald-700 font-medium" : ""}>
+                                            {pricing.shippingFee === 0 ? "Free" : `₹${pricing.shippingFee}`}
+                                        </span>
                                     </div>
 
-                                    <div className="border-t border-slate-200 pt-4">
-                                        <div className="flex justify-between text-lg font-bold text-slate-800">
+                                    <div className="border-t border-stone-200 pt-3">
+                                        <div className="flex justify-between text-base font-bold text-stone-950">
                                             <span>Total</span>
-                                            <span>₹{totalPrice}</span>
+                                            <span>₹{pricing.finalTotal.toLocaleString("en-IN")}</span>
                                         </div>
                                     </div>
                                 </div>
@@ -401,7 +458,7 @@ const Checkout = () => {
                                 <button
                                     type="submit"
                                     disabled={loading}
-                                    className="w-full mt-6 bg-indigo-600 text-white py-4 rounded-xl font-semibold hover:bg-indigo-700 disabled:bg-slate-400"
+                                    className="w-full mt-6 bg-[#3B1D0E] text-white py-3.5 rounded-xl text-xs font-semibold hover:bg-[#2A1409] disabled:bg-stone-400 cursor-pointer"
                                 >
                                     {loading ? "Processing..." : "Pay Now"}
                                 </button>
@@ -409,9 +466,9 @@ const Checkout = () => {
                                 <button
                                     type="button"
                                     onClick={() => navigate("/cart")}
-                                    className="w-full mt-3 bg-slate-100 text-slate-700 py-3 rounded-xl font-semibold"
+                                    className="w-full mt-3 bg-white border border-stone-200 text-stone-700 py-3 rounded-xl text-xs font-semibold hover:border-stone-900 cursor-pointer"
                                 >
-                                    Back to Cart
+                                    Back to Bag
                                 </button>
                             </div>
                         </div>

@@ -14,6 +14,24 @@ router.post(
   productController.createProduct
 );
 
+router.put(
+  "/update-product/:id",
+  authMiddleware.authSeller,
+  productController.updateProduct
+);
+
+router.delete(
+  "/delete-product/:id",
+  authMiddleware.authSeller,
+  productController.deleteProduct
+);
+
+router.post(
+  "/:id/reviews",
+  authMiddleware.authUser,
+  productController.addProductReview
+);
+
 /* GET seller */
 router.get("/seller-products",authMiddleware.authSeller, productController.getSellerProducts);
 router.get("/all-products", productController.getAllProducts);

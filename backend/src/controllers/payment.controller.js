@@ -1,12 +1,19 @@
 const paymentModel = require("../models/payment.model");
 const cartModel = require("../models/cart.model");
+const productModel = require("../models/product.model");
 const razorpayInstance = require("../services/payment.service");
 const crypto = require("crypto");
+
+const PROMO_CODES = {
+  ZAFIRAH15: 0.15,
+};
+const FREE_SHIPPING_THRESHOLD = 1499;
+const STANDARD_SHIPPING_FEE = 99;
 
 const createOrder = async (req, res) => {
   try {
     const userId = req.user._id;
-    const { deliveryAddress } = req.body;
+    const { deliveryAddress, couponCode } = req.body;
 
     if (
       !deliveryAddress ||
@@ -75,13 +82,22 @@ const createOrder = async (req, res) => {
       });
     }
 
-    totalAmount = Number(totalAmount.toFixed(2));
+    const subtotal = Number(totalAmount.toFixed(2));
 
-    if (!Number.isFinite(totalAmount) || totalAmount <= 0) {
+    if (!Number.isFinite(subtotal) || subtotal <= 0) {
       return res.status(400).json({
         message: "Invalid cart amount",
       });
     }
+
+    const normalizedCoupon =
+      typeof couponCode === "string" ? couponCode.trim().toUpperCase() : "";
+    const discountRate = PROMO_CODES[normalizedCoupon] || 0;
+    const discountAmount = Math.round(subtotal * discountRate);
+    const discountedSubtotal = Math.max(1, subtotal - discountAmount);
+    const shippingFee =
+      discountedSubtotal >= FREE_SHIPPING_THRESHOLD ? 0 : STANDARD_SHIPPING_FEE;
+    totalAmount = Number((discountedSubtotal + shippingFee).toFixed(2));
 
     const razorpayAmount = Math.round(totalAmount * 100);
 
@@ -92,6 +108,9 @@ const createOrder = async (req, res) => {
     }
 
     console.log("Payment amount:", {
+      subtotal,
+      discountAmount,
+      shippingFee,
       totalAmount,
       razorpayAmount,
     });
@@ -106,12 +125,17 @@ const createOrder = async (req, res) => {
 
     const payment = await paymentModel.create({
       items: paymentItems,
+      subtotal,
+      discountAmount,
+      shippingFee,
+      couponCode: discountRate > 0 ? normalizedCoupon : undefined,
       amount: totalAmount,
       currency: "INR",
       order_id: razorpayOrder.id,
       user: userId,
       deliveryAddress,
       status: "Pending",
+      trackingStatus: "Confirmed",
     });
 
     return res.status(201).json({
@@ -196,6 +220,18 @@ const verifyPayment = async (req, res) => {
       return res.status(404).json({
         message: "Payment record not found",
       });
+    }
+
+    // Decrement product stock cleanly for each purchased item
+    if (Array.isArray(payment.items)) {
+      await Promise.all(
+        payment.items.map((item) =>
+          productModel.findOneAndUpdate(
+            { _id: item.product, stock: { $gte: item.quantity } },
+            { $inc: { stock: -item.quantity } }
+          )
+        )
+      );
     }
 
     await cartModel.findOneAndUpdate(

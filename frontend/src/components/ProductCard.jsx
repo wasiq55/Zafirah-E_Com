@@ -3,50 +3,49 @@ import { useState } from "react";
 import { useSelector, useDispatch } from "react-redux";
 import {
   addToCart as addToCartAction,
+  openCartDrawer,
   setLoading,
 } from "../store/features/cartSlice";
+import { toggleWishlist } from "../store/features/wishlistSlice";
 import * as CartApi from "../api/CartApi";
 import { toast } from "react-toastify";
+import { FiEye, FiHeart, FiShoppingBag, FiStar } from "react-icons/fi";
 
-function ProductCard({ id, title, description, images, price, stock }) {
+function ProductCard({
+  id,
+  title,
+  description,
+  images,
+  price,
+  stock,
+  category,
+  rating,
+  badge,
+  onQuickView,
+}) {
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const { isLoggedIn } = useSelector((state) => state.auth);
   const { loading } = useSelector((state) => state.cart);
+  const wishlistItems = useSelector((state) => state.wishlist.items);
+
   const [imageError, setImageError] = useState(false);
-  const [isHovered, setIsHovered] = useState(false);
   const [isAddingToCart, setIsAddingToCart] = useState(false);
 
-  const handleImageError = () => {
-    setImageError(true);
-  };
+  const isWishlisted = wishlistItems.some((item) => item._id === id);
 
-  const formatPrice = (price) => {
-    if (typeof price === "object" && price.amount) {
-      return `₹${price.amount.toLocaleString("en-IN")}`;
+  const formatPrice = (value) => {
+    if (typeof value === "object" && value?.amount !== undefined) {
+      return `₹${Number(value.amount).toLocaleString("en-IN")}`;
     }
-    return `₹${price?.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",") || "0"}`;
-  };
-
-  const truncateTitle = (text, maxLength = 50) => {
-    if (!text) return "Untitled Product";
-    return text.length > maxLength
-      ? text.substring(0, maxLength) + "..."
-      : text;
-  };
-
-  const truncateDescription = (text, maxLength = 80) => {
-    if (!text) return "No description available";
-    return text.length > maxLength
-      ? text.substring(0, maxLength) + "..."
-      : text;
+    return `₹${value?.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",") || "0"}`;
   };
 
   const handleAddToCart = async (e) => {
-    e.stopPropagation(); // Prevent navigation
+    e.stopPropagation();
 
     if (!isLoggedIn) {
-      toast.info("Please login to add items to cart");
+      toast.info("Please login to add items to bag");
       navigate("/auth");
       return;
     }
@@ -57,43 +56,67 @@ function ProductCard({ id, title, description, images, price, stock }) {
       setIsAddingToCart(true);
       dispatch(setLoading(true));
 
-      const response = await CartApi.addToCart(id, 1);
+      await CartApi.addToCart(id, 1);
       dispatch(
         addToCartAction({
           product: { _id: id, title, price, images, stock },
           quantity: 1,
         })
       );
-
-      toast.success("Added to cart!");
+      dispatch(openCartDrawer());
+      toast.success("Added to bag!");
     } catch (error) {
-      toast.error(error.response?.data?.message || "Failed to add to cart");
+      toast.error(error.response?.data?.message || "Failed to add to bag");
     } finally {
       setIsAddingToCart(false);
       dispatch(setLoading(false));
     }
   };
 
+  const handleWishlist = (e) => {
+    e.stopPropagation();
+    dispatch(
+      toggleWishlist({
+        _id: id,
+        title,
+        description,
+        images: Array.isArray(images) ? images : [images].filter(Boolean),
+        price,
+        stock,
+        category,
+        rating,
+        badge,
+      })
+    );
+    toast.success(isWishlisted ? "Removed from saved" : "Saved to wishlist");
+  };
+
+  const microLabel =
+    stock === 0
+      ? "Sold Out"
+      : stock <= 5
+      ? `Only ${stock} Left`
+      : badge || category || "New Arrival";
+
   return (
-    <div
-      className="group relative bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden transition-all duration-300 hover:shadow-xl hover:-translate-y-1 flex flex-col h-full"
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
+    <article
+      onClick={() => navigate(`/product-detail/${id}`)}
+      className="group flex cursor-pointer flex-col"
     >
-      {/* Image Container */}
-      <div className="relative overflow-hidden bg-gray-50">
+      {/* Image Frame */}
+      <div className="relative aspect-square sm:aspect-[4/5] w-full overflow-hidden rounded-xl sm:rounded-2xl bg-[#F3F2F0]">
         {!imageError && images ? (
           <img
             src={images}
-            alt={title}
-            className="w-full h-56 object-cover transition-transform duration-500 group-hover:scale-105"
-            onError={handleImageError}
+            alt={title || "Product"}
+            className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+            onError={() => setImageError(true)}
             loading="lazy"
           />
         ) : (
-          <div className="w-full h-56 bg-gradient-to-br from-gray-100 to-gray-200 flex items-center justify-center">
+          <div className="flex h-full w-full items-center justify-center bg-[#F3F2F0] text-stone-400">
             <svg
-              className="w-16 h-16 text-gray-400"
+              className="h-10 w-10 sm:h-12 sm:w-12"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
@@ -101,136 +124,93 @@ function ProductCard({ id, title, description, images, price, stock }) {
               <path
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                strokeWidth={1.5}
+                strokeWidth={1.25}
                 d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
               />
             </svg>
           </div>
         )}
 
-        {/* Price Badge */}
-        <div className="absolute top-4 right-4">
-          <div className="bg-white/95 backdrop-blur-sm text-gray-900 px-3 py-1.5 rounded-full shadow-lg border border-gray-200">
-            <span className="text-sm font-bold">{formatPrice(price)}</span>
-          </div>
-        </div>
-
-        {/* Stock Badge */}
-        <div className="absolute top-4 left-4">
-          <div
-            className={`px-3 py-1.5 rounded-full text-xs font-medium backdrop-blur-sm ${
-              stock > 0
-                ? "bg-emerald-500/90 text-white shadow-emerald-500/25"
-                : "bg-red-500/90 text-white shadow-red-500/25"
-            } shadow-lg`}
+        {/* Quick View Button */}
+        {onQuickView && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onQuickView();
+            }}
+            aria-label="Quick view product"
+            className="absolute right-2 top-2 sm:right-3 sm:top-3 flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-full bg-white/90 text-stone-700 opacity-100 shadow-xs backdrop-blur-sm transition hover:bg-stone-900 hover:text-white sm:opacity-0 sm:group-hover:opacity-100 cursor-pointer"
           >
-            {stock > 0 ? `${stock} in stock` : "Out of stock"}
-          </div>
-        </div>
+            <FiEye className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+          </button>
+        )}
 
-        {/* Hover Overlay */}
-        <div
-          className={`absolute inset-0 bg-black/20 transition-opacity duration-300 ${
-            isHovered ? "opacity-100" : "opacity-0"
-          }`}
-        ></div>
-      </div>
-
-      {/* Content */}
-      <div className="p-6 flex flex-col flex-1">
-        {/* Title */}
-        <h3 className="font-semibold text-lg text-gray-900 mb-2 leading-tight">
-          {truncateTitle(title)}
-        </h3>
-
-        {/* Description */}
-        <p className="text-gray-600 text-sm leading-relaxed flex-1 mb-4">
-          {truncateDescription(description)}
-        </p>
-
-        {/* Action Buttons */}
-        <div className="space-y-3">
-          {/* Add to Cart Button */}
-          {stock > 0 && (
+        {/* Quick Add Overlay */}
+        {stock > 0 && (
+          <div className="absolute inset-x-2 bottom-2 sm:inset-x-3 sm:bottom-3 opacity-100 transition-all duration-200 sm:translate-y-2 sm:opacity-0 sm:group-hover:translate-y-0 sm:group-hover:opacity-100">
             <button
+              type="button"
               onClick={handleAddToCart}
               disabled={isAddingToCart || loading}
-              className="w-full py-2.5 px-4 bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 disabled:from-gray-400 disabled:to-gray-500 text-white rounded-lg font-semibold transition-all duration-200 shadow-lg shadow-emerald-500/25 hover:shadow-xl hover:shadow-emerald-500/40 active:scale-95 flex items-center justify-center gap-2"
+              className="flex w-full items-center justify-center gap-1.5 sm:gap-2 rounded-lg sm:rounded-xl bg-stone-900/90 px-2.5 py-1.5 sm:px-4 sm:py-2.5 text-[11px] sm:text-xs font-semibold tracking-wide text-white backdrop-blur-sm transition hover:bg-stone-950 disabled:opacity-50 cursor-pointer"
             >
-              {isAddingToCart ? (
-                <>
-                  <svg
-                    className="animate-spin w-4 h-4"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                  >
-                    <circle
-                      className="opacity-25"
-                      cx="12"
-                      cy="12"
-                      r="10"
-                      stroke="currentColor"
-                      strokeWidth="4"
-                    ></circle>
-                    <path
-                      className="opacity-75"
-                      fill="currentColor"
-                      d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                    ></path>
-                  </svg>
-                  Adding...
-                </>
-              ) : (
-                <>
-                  <svg
-                    className="w-4 h-4"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M3 3h2l.4 2M7 13h10l4-8H5.4m0 0L7 13m0 0l-1.1 5H19M7 13l-1.1-5m1.1 5l1.1 5M9 21h6m-6 0a2 2 0 11-4 0 2 2 0 014 0zm6 0a2 2 0 11-4 0 2 2 0 014 0z"
-                    />
-                  </svg>
-                  Add to Cart
-                </>
-              )}
+              <FiShoppingBag className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+              {isAddingToCart ? "Adding..." : "Quick Add"}
             </button>
-          )}
-
-          {/* View Details Button */}
-          <button
-            onClick={() => navigate(`/product-detail/${id}`)}
-            className="w-full py-2.5 px-4 bg-white border-2 border-blue-200 hover:border-blue-300 text-blue-700 hover:bg-blue-50 rounded-lg font-semibold transition-all duration-200 flex items-center justify-center gap-2"
-          >
-            View Details
-            <svg
-              className="w-4 h-4 transition-transform group-hover:translate-x-1"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M9 5l7 7-7 7"
-              />
-            </svg>
-          </button>
-        </div>
+          </div>
+        )}
       </div>
 
-      {/* Subtle Border Animation */}
-      <div
-        className={`absolute inset-0 rounded-2xl border-2 transition-all duration-300 pointer-events-none ${
-          isHovered ? "border-blue-200 shadow-lg" : "border-transparent"
-        }`}
-      ></div>
-    </div>
+      {/* Minimal Editorial Metadata */}
+      <div className="pt-2 sm:pt-3">
+        <div className="flex items-center justify-between gap-1">
+          <p className="truncate text-[9px] sm:text-[10px] font-semibold uppercase tracking-[0.12em] sm:tracking-[0.14em] text-stone-400">
+            {microLabel}
+          </p>
+          {rating && (
+            <span className="inline-flex shrink-0 items-center gap-0.5 sm:gap-1 text-[10px] sm:text-[11px] font-medium text-stone-500">
+              <FiStar className="h-2.5 w-2.5 sm:h-3 sm:w-3 fill-stone-800 text-stone-800" />
+              {Number(rating).toFixed(1)}
+            </span>
+          )}
+        </div>
+
+        <h3
+          className="mt-0.5 sm:mt-1 truncate text-xs sm:text-sm font-medium text-stone-900 transition-colors group-hover:text-stone-600"
+          title={title}
+        >
+          {title || "Untitled Product"}
+        </h3>
+
+        <div className="mt-0.5 sm:mt-1 flex items-center justify-between">
+          <span className="text-xs sm:text-sm font-semibold text-stone-950">
+            {formatPrice(price)}
+          </span>
+
+          <button
+            type="button"
+            onClick={handleWishlist}
+            aria-label="Save item"
+            className={`rounded-full p-1 transition cursor-pointer ${
+              isWishlisted
+                ? "text-stone-950"
+                : "text-stone-400 hover:text-stone-900"
+            }`}
+          >
+            <FiHeart
+              className={`h-3.5 w-3.5 sm:h-4 sm:w-4 ${isWishlisted ? "fill-stone-950" : ""}`}
+            />
+          </button>
+        </div>
+
+        {description && (
+          <p className="mt-0.5 hidden truncate text-xs text-stone-400 sm:block">
+            {description}
+          </p>
+        )}
+      </div>
+    </article>
   );
 }
 

@@ -34,6 +34,31 @@ const paymentSchema = new mongoose.Schema(
       required: true,
     },
 
+    subtotal: {
+      type: Number,
+    },
+
+    discountAmount: {
+      type: Number,
+      default: 0,
+    },
+
+    shippingFee: {
+      type: Number,
+      default: 0,
+    },
+
+    couponCode: {
+      type: String,
+      trim: true,
+    },
+
+    trackingStatus: {
+      type: String,
+      enum: ["Confirmed", "Packed", "Shipped", "Delivered"],
+      default: "Confirmed",
+    },
+
     currency: {
       type: String,
       required: true,
