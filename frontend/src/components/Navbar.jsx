@@ -112,13 +112,18 @@ const Navbar = () => {
       <nav className="sticky top-0 z-50 w-full border-b border-stone-200/80 bg-white/95 backdrop-blur-md">
         <div className="w-full px-4 sm:px-8 lg:px-12">
           <div className="flex h-16 items-center justify-between gap-4">
-            {/* Brand Wordmark */}
+            {/* Brand Logo + Wordmark */}
             <Link
               to="/"
               onClick={closeMobileMenu}
-              className="flex-shrink-0 text-lg font-extrabold uppercase tracking-[0.2em] text-stone-950 transition hover:opacity-75"
+              className="flex flex-shrink-0 items-center gap-2.5 text-lg font-extrabold uppercase tracking-[0.2em] text-stone-950 transition hover:opacity-80"
             >
-              Zafirah
+              <img
+                src="/brandlogo.png"
+                alt="Zafirah logo"
+                className="h-8 w-8 rounded-xl object-cover shadow-xs ring-1 ring-stone-200"
+              />
+              <span>Zafirah</span>
             </Link>
 
             {/* Center Editorial Links */}

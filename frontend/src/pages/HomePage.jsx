@@ -1801,9 +1801,16 @@ const HomePage = () => {
         {/* Multi-Column Footer Links */}
         <div className="grid w-full grid-cols-2 gap-8 bg-[#FAF9F7] px-4 py-12 sm:px-8 md:grid-cols-4 lg:px-12">
           <div className="col-span-2 md:col-span-1">
-            <span className="text-base font-extrabold uppercase tracking-[0.2em] text-stone-950">
-              Zafirah
-            </span>
+            <div className="flex items-center gap-2.5">
+              <img
+                src="/brandlogo.png"
+                alt="Zafirah logo"
+                className="h-8 w-8 rounded-xl object-cover shadow-xs ring-1 ring-stone-200"
+              />
+              <span className="text-base font-extrabold uppercase tracking-[0.2em] text-stone-950">
+                Zafirah
+              </span>
+            </div>
             <p className="mt-3 max-w-xs text-xs leading-relaxed text-stone-500">
               Modern curated storefront for everyday apparel, electronics, home
               objects, and lifestyle essentials.
