@@ -1,6 +1,21 @@
 const jwt = require("jsonwebtoken");
 const userModel = require("../models/user.model");
 
+const AUTH_COOKIE_OPTIONS = {
+  httpOnly: true,
+  secure: true,
+  sameSite: "None",
+};
+
+const extractToken = (req) => {
+  if (req.cookies?.token) return req.cookies.token;
+  const authHeader = req.headers?.authorization;
+  if (authHeader && authHeader.startsWith("Bearer ")) {
+    return authHeader.slice(7).trim();
+  }
+  return null;
+};
+
 // Helper function to sanitize user object by removing password
 const sanitizeUser = (user) => {
   const safe = user.toObject();
@@ -9,7 +24,7 @@ const sanitizeUser = (user) => {
 };
 
 const authSeller = async (req, res, next) => {
-  const token = req.cookies.token;
+  const token = extractToken(req);
 
   if (!token) {
     return res.status(401).json({
@@ -21,6 +36,12 @@ const authSeller = async (req, res, next) => {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
     const user = await userModel.findById(decoded.id);
+
+    if (!user) {
+      return res.status(401).json({
+        msg: "Unauthorized!",
+      });
+    }
 
     if (user.role !== "seller") {
       return res.status(403).json({
@@ -39,7 +60,7 @@ const authSeller = async (req, res, next) => {
 };
 
 const authUser = async (req, res, next) => {
-  const token = req.cookies.token;
+  const token = extractToken(req);
 
   if (!token) {
     return res.status(401).json({
@@ -52,6 +73,12 @@ const authUser = async (req, res, next) => {
 
     const user = await userModel.findById(decoded.id);
 
+    if (!user) {
+      return res.status(401).json({
+        msg: "Unauthorized",
+      });
+    }
+
     req.user = sanitizeUser(user);
 
     next();
@@ -63,4 +90,10 @@ const authUser = async (req, res, next) => {
   }
 };
 
-module.exports = { authSeller, authUser };
+module.exports = {
+  authSeller,
+  authUser,
+  extractToken,
+  sanitizeUser,
+  AUTH_COOKIE_OPTIONS,
+};

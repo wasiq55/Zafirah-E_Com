@@ -4,7 +4,7 @@ import { axiosInstance } from "../config/axiosInstance";
 import { useNavigate } from "react-router";
 import { useSelector, useDispatch } from "react-redux";
 import { registerSeller } from "../api/SellerApis";
-import { updateUserRole } from "../store/features/authSlice";
+import { setUser, updateUserRole } from "../store/features/authSlice";
 import { toast } from "react-toastify";
 
 const roleOptions = [
@@ -50,10 +50,16 @@ const RegisterForm = ({ setflag }) => {
         navigate("/seller");
       } else {
         if (data.role === "seller") {
-          await registerSeller(newObj);
+          const seller = await registerSeller(newObj);
+          if (seller) {
+            dispatch(setUser(seller));
+          }
           toast.success("Seller account created successfully!");
         } else {
-          await axiosInstance.post("/auth/user/register", newObj);
+          const response = await axiosInstance.post("/auth/user/register", newObj);
+          if (response.data?.user) {
+            dispatch(setUser(response.data.user));
+          }
           toast.success("User account created successfully!");
         }
         reset();

@@ -29,6 +29,43 @@ const userSchema = new mongoose.Schema({
     type: String,
     required: true,
   },
+  sellerProfile: {
+    storeName: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    tagline: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    bio: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    supportEmail: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    supportPhone: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    city: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    state: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+  },
 });
 
 const userModel = mongoose.model("user", userSchema);

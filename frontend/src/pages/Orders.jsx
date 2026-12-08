@@ -1,16 +1,25 @@
 import React, { useEffect, useState } from "react";
+import { useDispatch } from "react-redux";
 import { useNavigate } from "react-router";
 import { axiosInstance } from "../config/axiosInstance";
-import { CheckCircle2, Printer } from "lucide-react";
+import * as CartApi from "../api/CartApi";
+import {
+  addToCart as addToCartAction,
+  openCartDrawer,
+} from "../store/features/cartSlice";
+import { toast } from "react-toastify";
+import { CheckCircle2, Printer, RotateCcw } from "lucide-react";
 
 const TRACKING_STEPS = ["Confirmed", "Packed", "Shipped", "Delivered"];
 
 const Orders = () => {
   const navigate = useNavigate();
+  const dispatch = useDispatch();
 
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [reorderingId, setReorderingId] = useState(null);
 
   useEffect(() => {
     const fetchOrders = async () => {
@@ -59,73 +68,468 @@ const Orders = () => {
 
   const getTotalAmount = (order) => order.amount || 0;
 
+  const escapeHtml = (value) =>
+    String(value ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+
   const handlePrintInvoice = (order) => {
-    const win = window.open("", "_blank", "width=800,height=900");
+    const win = window.open("", "_blank", "width=900,height=980");
     if (!win) return;
 
     const itemsRows = (order.items || [])
-      .map((item) => {
-        const title = getProductTitle(item.product);
+      .map((item, idx) => {
+        const title = escapeHtml(getProductTitle(item.product));
+        const imgUrl = escapeHtml(getProductImage(item.product));
         const price = Number(getProductPrice(item));
         const qty = Number(item.quantity || 1);
         return `
           <tr>
-            <td style="padding:10px;border-bottom:1px solid #e5e5e5;">${title}</td>
-            <td style="padding:10px;border-bottom:1px solid #e5e5e5;text-align:center;">${qty}</td>
-            <td style="padding:10px;border-bottom:1px solid #e5e5e5;text-align:right;">₹${price.toLocaleString("en-IN")}</td>
-            <td style="padding:10px;border-bottom:1px solid #e5e5e5;text-align:right;">₹${(price * qty).toLocaleString("en-IN")}</td>
+            <td class="idx">${String(idx + 1).padStart(2, "0")}</td>
+            <td>
+              <div class="prod-cell">
+                <img src="${imgUrl}" alt="${title}" class="prod-img" />
+                <div>
+                  <div class="prod-title">${title}</div>
+                  <div class="prod-sub">Verified Zafirah Listing</div>
+                </div>
+              </div>
+            </td>
+            <td class="center"><span class="qty-pill">${qty}</span></td>
+            <td class="right">₹${price.toLocaleString("en-IN")}</td>
+            <td class="right bold">₹${(price * qty).toLocaleString("en-IN")}</td>
           </tr>`;
       })
       .join("");
 
+    const totalPaid = Number(getTotalAmount(order));
+    const taxableValue = Math.round(totalPaid / 1.18);
+    const halfGst = Math.round((totalPaid - taxableValue) / 2);
+    const gstAmount = Math.max(0, totalPaid - taxableValue);
     const addr = order.deliveryAddress || {};
+    const statusText = escapeHtml(getOrderStatus(order));
+    const trackingText = escapeHtml(order.trackingStatus || "Confirmed");
+    const isFailed = order.status === "Failed";
+    const invoiceNo = `ZF-${String(order._id || "000000").slice(-6).toUpperCase()}`;
+
     win.document.write(`
       <!DOCTYPE html>
       <html>
         <head>
-          <title>Zafirah Invoice - ${order._id}</title>
+          <meta charset="utf-8" />
+          <title>Zafirah Invoice - ${invoiceNo}</title>
           <style>
-            body { font-family: Arial, sans-serif; padding: 32px; color: #1c1917; }
-            h1 { margin: 0; letter-spacing: 3px; font-size: 20px; }
-            table { width: 100%; border-collapse: collapse; margin-top: 24px; font-size: 13px; }
-            th { text-align: left; background: #f5f5f4; padding: 10px; border-bottom: 1px solid #d6d3d1; }
-            .meta { margin-top: 16px; font-size: 13px; color: #57534e; line-height: 1.6; }
-            .totals { margin-top: 20px; margin-left: auto; width: 280px; font-size: 13px; }
-            .totals div { display: flex; justify-content: space-between; padding: 5px 0; }
-            .grand { font-weight: bold; font-size: 16px; border-top: 1px solid #1c1917; padding-top: 8px; margin-top: 6px; }
+            * {
+              box-sizing: border-box;
+              -webkit-print-color-adjust: exact !important;
+              print-color-adjust: exact !important;
+            }
+            @page {
+              size: A4;
+              margin: 12mm;
+            }
+            body {
+              margin: 0;
+              padding: 24px;
+              font-family: "Segoe UI", Arial, sans-serif;
+              background: #f5f2ed;
+              color: #1c1917;
+            }
+            .sheet {
+              max-width: 820px;
+              margin: 0 auto;
+              background: #ffffff;
+              border-radius: 18px;
+              overflow: hidden;
+              box-shadow: 0 18px 45px rgba(44, 24, 16, 0.12);
+              border: 1px solid #e7e2da;
+            }
+            .gold-bar {
+              height: 6px;
+              background: linear-gradient(90deg, #f2b23e 0%, #d97706 50%, #f2b23e 100%);
+            }
+            .header {
+              background: linear-gradient(135deg, #2c1810 0%, #3b1d0e 65%, #5c2e14 100%);
+              color: #ffffff;
+              padding: 28px 32px;
+              display: flex;
+              justify-content: space-between;
+              align-items: flex-start;
+              gap: 20px;
+            }
+            .brand {
+              font-size: 24px;
+              font-weight: 800;
+              letter-spacing: 5px;
+              margin: 0;
+              color: #f2b23e;
+            }
+            .brand-sub {
+              margin: 6px 0 0;
+              font-size: 12px;
+              color: #e7dfd5;
+              letter-spacing: 0.4px;
+            }
+            .invoice-badge {
+              text-align: right;
+            }
+            .invoice-tag {
+              display: inline-block;
+              background: rgba(242, 178, 62, 0.18);
+              color: #f2b23e;
+              border: 1px solid rgba(242, 178, 62, 0.45);
+              padding: 4px 12px;
+              border-radius: 999px;
+              font-size: 11px;
+              font-weight: 700;
+              letter-spacing: 1.5px;
+              text-transform: uppercase;
+            }
+            .invoice-no {
+              margin: 8px 0 2px;
+              font-size: 18px;
+              font-weight: 700;
+            }
+            .invoice-date {
+              font-size: 12px;
+              color: #d6ccc2;
+            }
+            .content {
+              padding: 28px 32px;
+            }
+            .cards {
+              display: grid;
+              grid-template-columns: 1fr 1fr;
+              gap: 16px;
+              margin-bottom: 24px;
+            }
+            .card {
+              background: #faf7f2;
+              border: 1px solid #ece5da;
+              border-radius: 14px;
+              padding: 16px 18px;
+            }
+            .card-label {
+              font-size: 10px;
+              font-weight: 700;
+              letter-spacing: 1.4px;
+              text-transform: uppercase;
+              color: #9a6b3b;
+              margin: 0 0 8px;
+            }
+            .card-title {
+              font-size: 14px;
+              font-weight: 700;
+              color: #2c1810;
+              margin: 0 0 4px;
+            }
+            .card-line {
+              font-size: 12px;
+              color: #57534e;
+              line-height: 1.55;
+              margin: 0;
+            }
+            .pill-row {
+              display: flex;
+              flex-wrap: wrap;
+              gap: 8px;
+              margin-top: 10px;
+            }
+            .pill-paid {
+              background: ${isFailed ? "#fee2e2" : "#dcfce7"};
+              color: ${isFailed ? "#b91c1c" : "#166534"};
+              padding: 4px 10px;
+              border-radius: 999px;
+              font-size: 11px;
+              font-weight: 700;
+            }
+            .pill-track {
+              background: #fef3c7;
+              color: #92400e;
+              padding: 4px 10px;
+              border-radius: 999px;
+              font-size: 11px;
+              font-weight: 700;
+            }
+            table {
+              width: 100%;
+              border-collapse: collapse;
+              margin-top: 8px;
+              border-radius: 12px;
+              overflow: hidden;
+            }
+            thead th {
+              background: #3b1d0e;
+              color: #ffffff;
+              font-size: 11px;
+              text-transform: uppercase;
+              letter-spacing: 1px;
+              padding: 12px 14px;
+              text-align: left;
+            }
+            tbody td {
+              padding: 12px 14px;
+              border-bottom: 1px solid #efeae2;
+              font-size: 12.5px;
+              vertical-align: middle;
+            }
+            tbody tr:nth-child(even) {
+              background: #fcfaf7;
+            }
+            .idx {
+              color: #a8a29e;
+              font-weight: 700;
+              width: 36px;
+            }
+            .prod-cell {
+              display: flex;
+              align-items: center;
+              gap: 10px;
+            }
+            .prod-img {
+              width: 40px;
+              height: 40px;
+              border-radius: 8px;
+              object-fit: cover;
+              border: 1px solid #e7e2da;
+              background: #f3f2f0;
+            }
+            .prod-title {
+              font-weight: 700;
+              color: #1c1917;
+            }
+            .prod-sub {
+              font-size: 10.5px;
+              color: #78716c;
+              margin-top: 2px;
+            }
+            .qty-pill {
+              display: inline-block;
+              background: #f5efe6;
+              color: #3b1d0e;
+              font-weight: 700;
+              padding: 3px 10px;
+              border-radius: 999px;
+              font-size: 11.5px;
+            }
+            .center { text-align: center !important; }
+            .right { text-align: right !important; }
+            .bold { font-weight: 700; color: #2c1810; }
+            .bottom-grid {
+              display: grid;
+              grid-template-columns: 1.1fr 0.9fr;
+              gap: 20px;
+              margin-top: 24px;
+              align-items: start;
+            }
+            .note-box {
+              background: #faf7f2;
+              border-left: 4px solid #f2b23e;
+              border-radius: 10px;
+              padding: 14px 16px;
+              font-size: 11.5px;
+              color: #57534e;
+              line-height: 1.6;
+            }
+            .totals-box {
+              background: #faf7f2;
+              border: 1px solid #ece5da;
+              border-radius: 14px;
+              overflow: hidden;
+            }
+            .totals-body {
+              padding: 14px 18px;
+              font-size: 12.5px;
+            }
+            .t-row {
+              display: flex;
+              justify-content: space-between;
+              padding: 5px 0;
+              color: #57534e;
+            }
+            .t-row.discount {
+              color: #15803d;
+              font-weight: 600;
+            }
+            .grand-bar {
+              background: linear-gradient(135deg, #2c1810 0%, #3b1d0e 100%);
+              color: #ffffff;
+              padding: 14px 18px;
+              display: flex;
+              justify-content: space-between;
+              align-items: center;
+              font-size: 15px;
+              font-weight: 800;
+            }
+            .grand-bar span:last-child {
+              color: #f2b23e;
+              font-size: 18px;
+            }
+            .footer {
+              background: #faf7f2;
+              border-top: 1px solid #ece5da;
+              padding: 16px 32px;
+              display: flex;
+              justify-content: space-between;
+              align-items: center;
+              font-size: 11px;
+              color: #78716c;
+            }
+            .print-actions {
+              max-width: 820px;
+              margin: 0 auto 14px;
+              display: flex;
+              justify-content: flex-end;
+              gap: 10px;
+            }
+            .btn-print {
+              background: #3b1d0e;
+              color: #ffffff;
+              border: none;
+              border-radius: 10px;
+              padding: 10px 18px;
+              font-size: 12px;
+              font-weight: 700;
+              cursor: pointer;
+            }
+            .btn-close {
+              background: #ffffff;
+              color: #2c1817;
+              border: 1px solid #d6d3d1;
+              border-radius: 10px;
+              padding: 10px 16px;
+              font-size: 12px;
+              font-weight: 600;
+              cursor: pointer;
+            }
+            @media print {
+              body { background: #ffffff; padding: 0; }
+              .sheet { box-shadow: none; border-radius: 0; border: none; }
+              .no-print { display: none !important; }
+            }
           </style>
         </head>
         <body>
-          <h1>ZAFIRAH STUDIO</h1>
-          <p style="font-size:12px;color:#78716c;margin-top:4px;">Tax Invoice &amp; Order Receipt</p>
-          <div class="meta">
-            <strong>Order ID:</strong> ${order._id}<br/>
-            <strong>Order Date:</strong> ${getOrderDate(order)}<br/>
-            <strong>Status:</strong> ${getOrderStatus(order)}<br/>
-            <strong>Deliver To:</strong> ${addr.fullName || ""}, ${addr.addressLine || ""}, ${addr.city || ""}, ${addr.state || ""} - ${addr.pincode || ""} (${addr.phone || ""})
+          <div class="print-actions no-print">
+            <button class="btn-close" onclick="window.close()">Close</button>
+            <button class="btn-print" onclick="window.print()">Print / Save PDF</button>
           </div>
-          <table>
-            <thead>
-              <tr>
-                <th>Item</th>
-                <th style="text-align:center;">Qty</th>
-                <th style="text-align:right;">Unit Price</th>
-                <th style="text-align:right;">Total</th>
-              </tr>
-            </thead>
-            <tbody>${itemsRows}</tbody>
-          </table>
-          <div class="totals">
-            ${order.subtotal ? `<div><span>Subtotal</span><span>₹${Number(order.subtotal).toLocaleString("en-IN")}</span></div>` : ""}
-            ${order.discountAmount ? `<div><span>Discount (${order.couponCode || "Promo"})</span><span>-₹${Number(order.discountAmount).toLocaleString("en-IN")}</span></div>` : ""}
-            <div><span>Shipping</span><span>${order.shippingFee ? `₹${order.shippingFee}` : "Free"}</span></div>
-            <div class="grand"><span>Amount Paid</span><span>₹${Number(getTotalAmount(order)).toLocaleString("en-IN")}</span></div>
+          <div class="sheet">
+            <div class="gold-bar"></div>
+            <div class="header">
+              <div>
+                <h1 class="brand">ZAFIRAH STUDIO</h1>
+                <p class="brand-sub">Curated Marketplace &middot; Tax Invoice &amp; Order Receipt</p>
+              </div>
+              <div class="invoice-badge">
+                <span class="invoice-tag">Tax Invoice</span>
+                <div class="invoice-no">${invoiceNo}</div>
+                <div class="invoice-date">Issued ${escapeHtml(getOrderDate(order))}</div>
+              </div>
+            </div>
+
+            <div class="content">
+              <div class="cards">
+                <div class="card">
+                  <p class="card-label">Billed &amp; Delivered To</p>
+                  <p class="card-title">${escapeHtml(addr.fullName || "Valued Customer")}</p>
+                  <p class="card-line">
+                    ${escapeHtml(addr.addressLine || "")}<br/>
+                    ${escapeHtml(addr.city || "")}${addr.state ? `, ${escapeHtml(addr.state)}` : ""}${addr.pincode ? ` - ${escapeHtml(addr.pincode)}` : ""}<br/>
+                    ${addr.phone ? `Phone: ${escapeHtml(addr.phone)}` : ""}${addr.email ? ` &middot; ${escapeHtml(addr.email)}` : ""}
+                  </p>
+                </div>
+
+                <div class="card">
+                  <p class="card-label">Order &amp; Payment Info</p>
+                  <p class="card-line">
+                    <strong>Order ID:</strong> ${escapeHtml(order._id)}<br/>
+                    ${order.order_id ? `<strong>Gateway Ref:</strong> ${escapeHtml(order.order_id)}<br/>` : ""}
+                    ${order.payment_id ? `<strong>Payment ID:</strong> ${escapeHtml(order.payment_id)}<br/>` : ""}
+                    <strong>Payment Method:</strong> Razorpay Online
+                  </p>
+                  <div class="pill-row">
+                    <span class="pill-paid">Payment: ${statusText}</span>
+                    <span class="pill-track">Stage: ${trackingText}</span>
+                  </div>
+                </div>
+              </div>
+
+              <table>
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Product</th>
+                    <th class="center">Qty</th>
+                    <th class="right">Unit Price</th>
+                    <th class="right">Line Total</th>
+                  </tr>
+                </thead>
+                <tbody>${itemsRows}</tbody>
+              </table>
+
+              <div class="bottom-grid">
+                <div class="note-box">
+                  <strong style="color:#2c1810;">Thank you for shopping with Zafirah Studio!</strong><br/>
+                  All prices are inclusive of applicable GST (9% CGST + 9% SGST). For 7-day returns or support, reach out with your Order ID <strong>${invoiceNo}</strong>.
+                </div>
+
+                <div class="totals-box">
+                  <div class="totals-body">
+                    ${order.subtotal ? `<div class="t-row"><span>Subtotal</span><span>₹${Number(order.subtotal).toLocaleString("en-IN")}</span></div>` : ""}
+                    ${order.discountAmount ? `<div class="t-row discount"><span>Promo (${escapeHtml(order.couponCode || "Promo")})</span><span>-₹${Number(order.discountAmount).toLocaleString("en-IN")}</span></div>` : ""}
+                    <div class="t-row"><span>Shipping Fee</span><span>${order.shippingFee ? `₹${Number(order.shippingFee).toLocaleString("en-IN")}` : "Free"}</span></div>
+                    <div class="t-row"><span>Taxable Value</span><span>₹${taxableValue.toLocaleString("en-IN")}</span></div>
+                    <div class="t-row"><span>CGST (9%) + SGST (9%)</span><span>₹${halfGst.toLocaleString("en-IN")} + ₹${Math.max(0, gstAmount - halfGst).toLocaleString("en-IN")}</span></div>
+                  </div>
+                  <div class="grand-bar">
+                    <span>Amount Paid</span>
+                    <span>₹${totalPaid.toLocaleString("en-IN")}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="footer">
+              <span>Zafirah Studio &middot; Computer-generated GST Invoice</span>
+              <span>7-Day Easy Returns &middot; 100% Authentic</span>
+            </div>
           </div>
-          <script>window.print();</script>
+          <script>
+            window.onload = function () {
+              setTimeout(function () { window.print(); }, 250);
+            };
+          </script>
         </body>
       </html>
     `);
     win.document.close();
+  };
+
+  const handleReorder = async (order) => {
+    const orderItems = (order.items || []).filter((item) => item.product?._id);
+    if (!orderItems.length) return;
+    try {
+      setReorderingId(order._id);
+      for (const item of orderItems) {
+        await CartApi.addToCart(item.product._id, item.quantity || 1);
+        dispatch(
+          addToCartAction({
+            product: item.product,
+            quantity: item.quantity || 1,
+          })
+        );
+      }
+      dispatch(openCartDrawer());
+      toast.success("Items added back to your bag!");
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Could not reorder items");
+    } finally {
+      setReorderingId(null);
+    }
   };
 
   if (loading) {
@@ -321,12 +725,23 @@ const Orders = () => {
                         </p>
                       </div>
 
-                      <button
-                        onClick={() => navigate("/")}
-                        className="bg-stone-100 hover:bg-stone-200 text-stone-800 px-5 py-2.5 rounded-xl text-xs font-semibold cursor-pointer"
-                      >
-                        Continue Shopping
-                      </button>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          disabled={reorderingId === order._id}
+                          onClick={() => handleReorder(order)}
+                          className="inline-flex items-center gap-1.5 bg-[#3B1D0E] hover:bg-[#2A1409] text-white px-4 py-2.5 rounded-xl text-xs font-semibold disabled:opacity-50 cursor-pointer"
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" />
+                          {reorderingId === order._id ? "Adding..." : "Reorder"}
+                        </button>
+                        <button
+                          onClick={() => navigate("/")}
+                          className="bg-stone-100 hover:bg-stone-200 text-stone-800 px-5 py-2.5 rounded-xl text-xs font-semibold cursor-pointer"
+                        >
+                          Continue Shopping
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>

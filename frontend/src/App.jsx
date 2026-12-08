@@ -2,12 +2,13 @@ import { useEffect, useRef } from "react";
 import { useLocation } from "react-router";
 import Navbar from "./components/Navbar";
 import CartDrawer from "./components/CartDrawer";
+import CompareDrawer from "./components/CompareDrawer";
 import AiShoppingAssistant from "./components/AiShoppingAssistant";
 import GlobalLoader from "./components/GlobalLoader";
 import AppRoute from "./routes/AppRoute";
 import { useDispatch, useSelector } from "react-redux";
 import { axiosInstance } from "./config/axiosInstance";
-import { setUser } from "./store/features/authSlice";
+import { setUser, removeUser } from "./store/features/authSlice";
 import { setCart } from "./store/features/cartSlice";
 import { setRouteLoading } from "./store/features/uiSlice";
 import * as CartApi from "./api/CartApi";
@@ -54,11 +55,12 @@ const App = () => {
         const me = await axiosInstance.get("/auth/me", { skipLoader: true });
         if (me?.data?.user) {
           dispatch(setUser(me.data.user));
+        } else {
+          dispatch(removeUser());
         }
       } catch (err) {
-        if (err.response?.status === 401) {
-          console.log("User is not logged in");
-        } else {
+        dispatch(removeUser());
+        if (err.response?.status !== 401) {
           console.error("Error fetching current user:", err);
         }
       }
@@ -87,6 +89,7 @@ const App = () => {
       <GlobalLoader />
       <Navbar />
       <CartDrawer />
+      <CompareDrawer />
       <AppRoute />
       <AiShoppingAssistant />
     </div>

@@ -21,6 +21,14 @@ const productSchema = new mongoose.Schema({
       enum: ["INR", "USD"],
     },
   },
+  compareAtPrice: {
+    type: Number,
+    default: null,
+  },
+  flashSaleEndsAt: {
+    type: Date,
+    default: null,
+  },
   images: [
     {
       type: String,
@@ -81,6 +89,60 @@ const productSchema = new mongoose.Schema({
       verified: {
         type: Boolean,
         default: true,
+      },
+      createdAt: {
+        type: Date,
+        default: Date.now,
+      },
+    },
+  ],
+  questions: [
+    {
+      user: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "user",
+      },
+      author: {
+        type: String,
+        required: true,
+        trim: true,
+      },
+      question: {
+        type: String,
+        required: true,
+        trim: true,
+      },
+      answer: {
+        type: String,
+        trim: true,
+        default: "",
+      },
+      answeredBy: {
+        type: String,
+        trim: true,
+        default: "",
+      },
+      answeredAt: {
+        type: Date,
+        default: null,
+      },
+      createdAt: {
+        type: Date,
+        default: Date.now,
+      },
+    },
+  ],
+  stockAlerts: [
+    {
+      user: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "user",
+      },
+      email: {
+        type: String,
+        required: true,
+        trim: true,
+        lowercase: true,
       },
       createdAt: {
         type: Date,

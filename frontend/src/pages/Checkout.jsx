@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { useSelector, useDispatch } from "react-redux";
 import { useNavigate } from "react-router";
 import { toast } from "react-toastify";
-import { createOrder } from "../api/PaymentAPI";
+import { createOrder, validateCouponCode } from "../api/PaymentAPI";
 import { axiosInstance } from "../config/axiosInstance";
 import * as CartApi from "../api/CartApi";
 import { setCart, applyCoupon, clearCoupon } from "../store/features/cartSlice";
@@ -12,11 +12,11 @@ const Checkout = () => {
     const navigate = useNavigate();
     const dispatch = useDispatch();
 
-    const { items, totalItems, totalPrice, couponCode } = useSelector(
+    const { items, totalItems, totalPrice, couponCode, couponMeta } = useSelector(
         (state) => state.cart
     );
     const [couponInput, setCouponInput] = useState(couponCode || "");
-    const pricing = calculateOrderPricing(totalPrice, couponCode);
+    const pricing = calculateOrderPricing(totalPrice, couponCode, couponMeta);
 
     const { isLoggedIn, user } = useSelector((state) => state.auth);
 
@@ -396,14 +396,19 @@ const Checkout = () => {
                                         />
                                         <button
                                             type="button"
-                                            onClick={() => {
+                                            onClick={async () => {
                                                 const code = couponInput.trim().toUpperCase();
-                                                if (code !== "ZAFIRAH15") {
-                                                    toast.error("Invalid code. Try ZAFIRAH15");
+                                                if (!code) {
+                                                    toast.info("Enter a promo code");
                                                     return;
                                                 }
-                                                dispatch(applyCoupon(code));
-                                                toast.success("ZAFIRAH15 applied!");
+                                                try {
+                                                    const res = await validateCouponCode(code, totalPrice, totalItems);
+                                                    dispatch(applyCoupon(res));
+                                                    toast.success(res.message || `${res.code} applied!`);
+                                                } catch (error) {
+                                                    toast.error(error.response?.data?.message || "Invalid promo code");
+                                                }
                                             }}
                                             className="rounded-lg bg-stone-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-stone-800 cursor-pointer"
                                         >

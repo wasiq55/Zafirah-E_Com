@@ -16,6 +16,7 @@ export const authSlice = createSlice({
         removeUser: (state) => {
             state.user = null;
             state.isLoggedIn = false;
+            state.isLoading = false;
         },
         updateUserRole: (state, action) => {
             if (state.user) {

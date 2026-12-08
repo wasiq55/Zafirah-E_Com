@@ -4,6 +4,7 @@ import errorReducer from "./features/errorSlice";
 import cartReducer from "./features/cartSlice";
 import wishlistReducer from "./features/wishlistSlice";
 import uiReducer from "./features/uiSlice";
+import compareReducer from "./features/compareSlice";
 
 export const store = configureStore({
   reducer: {
@@ -12,5 +13,6 @@ export const store = configureStore({
     cart: cartReducer,
     wishlist: wishlistReducer,
     ui: uiReducer,
+    compare: compareReducer,
   },
 });

@@ -30,71 +30,73 @@ import {
   FiClock,
   FiMail,
   FiZap,
+  FiChevronLeft,
+  FiChevronRight,
 } from "react-icons/fi";
 
 const sliderData = [
   {
     id: 1,
-    title: "New Collection",
-    subtitle: "Minimalist essentials crafted for everyday style.",
-    button: "Explore Collection",
-    image:
-      "https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&w=1400&q=85",
+    title: "Wardrobe Refresh Sale · Beauty & Makeup",
+    category: "Beauty",
+    image: "/banners/banner-1.jpg",
   },
   {
     id: 2,
-    title: "Curated Basics",
-    subtitle: "Timeless silhouettes and clean finishes for your wardrobe.",
-    button: "Shop Essentials",
-    image:
-      "https://images.unsplash.com/photo-1445205170230-053b83016050?auto=format&fit=crop&w=1400&q=85",
+    title: "Men's Clothing Under ₹299",
+    category: "Fashion",
+    image: "/banners/banner-2.jpg",
   },
   {
     id: 3,
-    title: "Modern Living",
-    subtitle: "Thoughtfully selected gear, accessories, and home pieces.",
-    button: "Browse Catalog",
-    image:
-      "https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?auto=format&fit=crop&w=1400&q=85",
+    title: "Latest Footwear Under ₹649",
+    category: "Fashion",
+    image: "/banners/banner-3.jpg",
+  },
+  {
+    id: 4,
+    title: "Must-Have Beauty Under ₹499",
+    category: "Beauty",
+    image: "/banners/banner-4.jpg",
+  },
+  {
+    id: 5,
+    title: "Trendy Jewellery Under ₹499",
+    category: "Accessories",
+    image: "/banners/banner-5.jpg",
   },
 ];
 
 const categoryCards = [
   {
     name: "Fashion",
-    subtitle: "Apparel & Layers",
-    image:
-      "https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&w=600&q=80",
+    subtitle: "Apparel & Footwear",
+    image: "/categories/fashion.png",
   },
   {
     name: "Electronics",
-    subtitle: "Audio & Desk Gear",
-    image:
-      "https://images.unsplash.com/photo-1498049794561-7780e7231661?auto=format&fit=crop&w=600&q=80",
+    subtitle: "Audio & Gaming",
+    image: "/categories/electronics.jpg",
   },
   {
     name: "Accessories",
-    subtitle: "Watches & Carry",
-    image:
-      "https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=600&q=80",
+    subtitle: "Stand & Carry",
+    image: "/categories/accessories.jpg",
   },
   {
     name: "Lifestyle",
-    subtitle: "Daily Essentials",
-    image:
-      "https://images.unsplash.com/photo-1494438639946-1ebd1d20bf85?auto=format&fit=crop&w=600&q=80",
+    subtitle: "Hair & Daily Care",
+    image: "/categories/lifestyle.jpg",
   },
   {
     name: "Beauty",
-    subtitle: "Skin & Scents",
-    image:
-      "https://images.unsplash.com/photo-1596462502278-27bfdc403348?auto=format&fit=crop&w=600&q=80",
+    subtitle: "Makeup & Scents",
+    image: "/categories/beauty.jpg",
   },
   {
     name: "Home",
     subtitle: "Lighting & Decor",
-    image:
-      "https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&fit=crop&w=600&q=80",
+    image: "/categories/home.jpg",
   },
 ];
 
@@ -467,10 +469,36 @@ const HomePage = () => {
     pagination?.totalPages ||
     Math.ceil((pagination?.totalProducts || 0) / (pagination?.limit || 20));
 
-  const currentHero = sliderData[activeSlide];
+  const visibleBanners = [
+    sliderData[activeSlide],
+    sliderData[(activeSlide + 1) % sliderData.length],
+  ];
   const isQuickViewWishlisted =
     quickViewProduct &&
     wishlistItems.some((item) => item._id === quickViewProduct._id);
+
+  const renderProductGrid = (items) => (
+    <div className="grid grid-cols-2 gap-x-3 gap-y-5 sm:gap-x-6 sm:gap-y-8 lg:grid-cols-3 2xl:grid-cols-4">
+      {items.map((product) => (
+        <ProductCard
+          key={product._id}
+          id={product._id}
+          title={product.title}
+          images={product.images?.[0]}
+          secondaryImage={product.images?.[1]}
+          description={product.description}
+          price={product.price}
+          stock={product.stock}
+          category={product.category}
+          rating={product.rating}
+          badge={product.badge}
+          compareAtPrice={product.compareAtPrice}
+          flashSaleEndsAt={product.flashSaleEndsAt}
+          onQuickView={() => handleOpenQuickView(product)}
+        />
+      ))}
+    </div>
+  );
 
   return (
     <main className="min-h-screen w-full bg-white text-stone-900">
@@ -500,57 +528,70 @@ const HomePage = () => {
         </div>
       )}
 
-      {/* 2. Full-Screen Editorial Hero Banner */}
-      <section className="w-full">
-        <div className="relative w-full overflow-hidden bg-[#ECE8E1]">
-          <div className="grid w-full grid-cols-1 items-center md:grid-cols-12">
-            <div className="px-6 py-12 sm:px-10 sm:py-16 lg:px-16 lg:py-20 md:col-span-5">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-stone-500">
-                Zafirah Studio
-              </p>
-
-              <h1 className="mt-3 text-4xl font-bold uppercase leading-[1.04] tracking-tight text-stone-900 sm:text-5xl lg:text-6xl">
-                {currentHero.title}
-              </h1>
-
-              <p className="mt-4 max-w-md text-sm leading-relaxed text-stone-600 sm:text-base">
-                {currentHero.subtitle}
-              </p>
-
-              <a
-                href="#products"
-                className="mt-7 inline-block rounded-lg bg-stone-900 px-7 py-3.5 text-xs font-semibold tracking-wide text-white transition hover:bg-stone-800"
+      {/* 2. Dual Full-Container Homepage Campaign Banners */}
+      <section className="w-full px-3 py-4 sm:px-6 lg:px-8">
+        <div className="relative w-full">
+          <div className="grid w-full grid-cols-1 gap-3 sm:gap-4 md:grid-cols-2">
+            {visibleBanners.map((banner, idx) => (
+              <button
+                key={`${banner.id}-${idx}`}
+                type="button"
+                onClick={() =>
+                  handleCategorySelect(banner.category || "All Products", true)
+                }
+                aria-label={banner.title}
+                className="group relative block w-full overflow-hidden rounded-2xl border border-stone-200/80 shadow-md transition-transform duration-300 hover:-translate-y-0.5 hover:shadow-lg cursor-pointer focus:outline-none"
               >
-                {currentHero.button}
-              </a>
-
-              {/* Subtle Slide Dots */}
-              <div className="mt-9 flex items-center gap-2">
-                {sliderData.map((slide, index) => (
-                  <button
-                    key={slide.id}
-                    type="button"
-                    onClick={() => setActiveSlide(index)}
-                    aria-label={`Show slide ${index + 1}`}
-                    className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                      activeSlide === index
-                        ? "w-6 bg-stone-900"
-                        : "w-1.5 bg-stone-400/60 hover:bg-stone-600"
-                    }`}
-                  />
-                ))}
-              </div>
-            </div>
-
-            <div className="relative h-72 sm:h-96 md:col-span-7 md:h-[440px] lg:h-[500px]">
-              <img
-                src={currentHero.image}
-                alt={currentHero.title}
-                className="h-full w-full object-cover"
-              />
-              <div className="pointer-events-none absolute inset-y-0 left-0 hidden w-28 bg-gradient-to-r from-[#ECE8E1] to-transparent md:block" />
-            </div>
+                <img
+                  src={banner.image}
+                  alt={banner.title}
+                  className="block h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
+                />
+              </button>
+            ))}
           </div>
+
+          {/* Prev / Next Controls */}
+          <button
+            type="button"
+            onClick={() =>
+              setActiveSlide(
+                (prev) => (prev - 1 + sliderData.length) % sliderData.length
+              )
+            }
+            aria-label="Previous banners"
+            className="absolute left-2 sm:left-3 top-1/2 -translate-y-1/2 flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur-sm transition hover:bg-black/80 cursor-pointer"
+          >
+            <FiChevronLeft className="h-4 w-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              setActiveSlide((prev) => (prev + 1) % sliderData.length)
+            }
+            aria-label="Next banners"
+            className="absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur-sm transition hover:bg-black/80 cursor-pointer"
+          >
+            <FiChevronRight className="h-4 w-4" />
+          </button>
+        </div>
+
+        {/* Slide Indicator Dots */}
+        <div className="mt-3 flex items-center justify-center gap-1.5">
+          {sliderData.map((slide, index) => (
+            <button
+              key={slide.id}
+              type="button"
+              onClick={() => setActiveSlide(index)}
+              aria-label={`Show banner ${index + 1}`}
+              className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                activeSlide === index
+                  ? "w-6 bg-[#3B1D0E]"
+                  : "w-1.5 bg-stone-300 hover:bg-stone-500"
+              }`}
+            />
+          ))}
         </div>
       </section>
 
@@ -614,22 +655,25 @@ const HomePage = () => {
                 key={cat.name}
                 type="button"
                 onClick={() => handleCategorySelect(cat.name, true)}
-                className={`group relative overflow-hidden rounded-2xl text-left transition cursor-pointer ${
-                  isSelected ? "ring-2 ring-stone-900 ring-offset-2" : ""
+                className={`group flex flex-col overflow-hidden rounded-2xl border bg-white text-left transition-all duration-300 hover:-translate-y-1 hover:shadow-md cursor-pointer ${
+                  isSelected
+                    ? "border-[#3B1D0E] ring-2 ring-[#3B1D0E] ring-offset-2"
+                    : "border-stone-200/90 hover:border-stone-300"
                 }`}
               >
-                <div className="aspect-[4/5] w-full overflow-hidden bg-[#F3F2F0]">
+                <div className="aspect-[4/5] w-full overflow-hidden bg-white">
                   <img
                     src={cat.image}
                     alt={cat.name}
                     loading="lazy"
                     className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-transparent" />
                 </div>
-                <div className="absolute inset-x-0 bottom-0 p-3.5 text-white">
-                  <p className="text-xs font-bold tracking-wide">{cat.name}</p>
-                  <p className="text-[10px] text-white/80">{cat.subtitle}</p>
+                <div className="w-full border-t border-stone-100 bg-[#FAF7F2] px-3.5 py-2.5">
+                  <p className="text-xs font-bold tracking-wide text-[#2C1810]">
+                    {cat.name}
+                  </p>
+                  <p className="text-[10px] text-stone-500">{cat.subtitle}</p>
                 </div>
               </button>
             );
@@ -665,12 +709,15 @@ const HomePage = () => {
                 id={product._id}
                 title={product.title}
                 images={product.images?.[0]}
+                secondaryImage={product.images?.[1]}
                 description={product.description}
                 price={product.price}
                 stock={product.stock}
                 category={product.category}
                 rating={product.rating}
                 badge="Bestseller"
+                compareAtPrice={product.compareAtPrice}
+                flashSaleEndsAt={product.flashSaleEndsAt}
                 onQuickView={() => handleOpenQuickView(product)}
               />
             ))}
@@ -1002,14 +1049,19 @@ const HomePage = () => {
           {/* Right Product Area */}
           <div className="min-w-0">
             {/* Top Catalog Header + Search & Sort */}
-            <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-baseline gap-3">
-                <h2 className="text-lg font-bold tracking-tight text-stone-900">
-                  {activeCategory}
-                </h2>
-                <span className="text-xs text-stone-400">
-                  Found: {filteredProducts.length} items
-                </span>
+            <div className="mb-5 flex flex-col gap-3 rounded-2xl border border-stone-200/80 bg-gradient-to-r from-[#FAF7F2] via-white to-[#FAF7F2] p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#9A6B3B]">
+                  Zafirah Curated Catalog
+                </p>
+                <div className="mt-0.5 flex items-baseline gap-2.5">
+                  <h2 className="text-lg sm:text-xl font-bold tracking-tight text-[#2C1810]">
+                    {activeCategory}
+                  </h2>
+                  <span className="rounded-full bg-[#3B1D0E] px-2.5 py-0.5 text-[10px] font-bold text-[#F2B23E]">
+                    {filteredProducts.length} items
+                  </span>
+                </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-2.5">
@@ -1023,14 +1075,14 @@ const HomePage = () => {
                     value={searchQuery}
                     onChange={(event) => setSearchQuery(event.target.value)}
                     placeholder="Search items..."
-                    className="w-full rounded-lg border border-stone-200 bg-[#F7F6F4] py-2 pl-8 pr-3 text-xs text-stone-900 outline-none transition focus:border-stone-900 focus:bg-white sm:w-48"
+                    className="w-full rounded-xl border border-stone-200 bg-white py-2 pl-8 pr-3 text-xs text-stone-900 outline-none transition focus:border-[#3B1D0E] sm:w-52"
                   />
                 </form>
 
                 <select
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value)}
-                  className="rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs font-medium text-stone-700 outline-none focus:border-stone-900 cursor-pointer"
+                  className="rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-semibold text-stone-800 outline-none focus:border-[#3B1D0E] cursor-pointer"
                 >
                   <option value="featured">Sort: Featured</option>
                   <option value="price-asc">Price: Low to High</option>
@@ -1119,22 +1171,105 @@ const HomePage = () => {
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-2 gap-x-3 gap-y-5 sm:gap-x-6 sm:gap-y-9 lg:grid-cols-3 2xl:grid-cols-4">
-                {filteredProducts.map((product) => (
-                  <ProductCard
-                    key={product._id}
-                    id={product._id}
-                    title={product.title}
-                    images={product.images?.[0]}
-                    description={product.description}
-                    price={product.price}
-                    stock={product.stock}
-                    category={product.category}
-                    rating={product.rating}
-                    badge={product.badge}
-                    onQuickView={() => handleOpenQuickView(product)}
-                  />
-                ))}
+              <div className="space-y-8">
+                {/* Batch 1: First 6 Products */}
+                {renderProductGrid(filteredProducts.slice(0, 6))}
+
+                {/* Mid-Showcase Banner 1: Dual Deal Banners */}
+                {filteredProducts.length > 6 && (
+                  <div className="grid grid-cols-1 gap-3 sm:gap-4 md:grid-cols-2">
+                    {[
+                      {
+                        title: "Latest Footwear Under ₹649",
+                        category: "Fashion",
+                        image: "/banners/banner-3.jpg",
+                      },
+                      {
+                        title: "Trendy Jewellery Under ₹499",
+                        category: "Accessories",
+                        image: "/banners/banner-5.jpg",
+                      },
+                    ].map((midBanner) => (
+                      <button
+                        key={midBanner.title}
+                        type="button"
+                        onClick={() =>
+                          handleCategorySelect(midBanner.category, true)
+                        }
+                        aria-label={midBanner.title}
+                        className="group relative block w-full overflow-hidden rounded-2xl border border-stone-200/80 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md cursor-pointer"
+                      >
+                        <img
+                          src={midBanner.image}
+                          alt={midBanner.title}
+                          loading="lazy"
+                          className="block h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
+                        />
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {/* Batch 2: Products 7 to 12 */}
+                {filteredProducts.length > 6 &&
+                  renderProductGrid(filteredProducts.slice(6, 12))}
+
+                {/* Mid-Showcase Banner 2: Style Board + Bundle10 Promo */}
+                {filteredProducts.length > 12 && (
+                  <div className="overflow-hidden rounded-2xl border border-stone-200 bg-gradient-to-r from-[#2C1810] via-[#3B1D0E] to-[#5C2E14] text-white shadow-md">
+                    <div className="grid grid-cols-1 items-center gap-5 p-5 sm:p-7 md:grid-cols-12">
+                      <div className="md:col-span-7 space-y-2.5">
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F2B23E]/15 border border-[#F2B23E]/40 px-3 py-0.5 text-[10px] font-bold uppercase tracking-[0.18em] text-[#F2B23E]">
+                          <FiZap className="h-3 w-3" />
+                          Zafirah Bundle Perk
+                        </span>
+                        <h3 className="text-xl sm:text-2xl font-bold tracking-tight">
+                          Curate Your Look &amp; Save 10% Automatically
+                        </h3>
+                        <p className="text-xs sm:text-sm text-stone-300 max-w-xl">
+                          Pair 2+ fashion, home, or lifestyle pieces on our interactive Style Board or use{" "}
+                          <strong className="text-[#F2B23E]">ZAFIRAH15</strong> for 15% off + free express shipping over ₹1,499.
+                        </p>
+                        <div className="flex flex-wrap gap-2.5 pt-1">
+                          <Link
+                            to="/moodboard"
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-[#F2B23E] px-4 py-2 text-xs font-bold text-[#2C1810] transition hover:bg-[#E5A42F]"
+                          >
+                            Open Style Board
+                            <FiArrowRight className="h-3.5 w-3.5" />
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={copyPromoCode}
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-4 py-2 text-xs font-semibold text-white transition hover:bg-white/20 cursor-pointer"
+                          >
+                            <FiCopy className="h-3.5 w-3.5" />
+                            Copy ZAFIRAH15
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="md:col-span-5">
+                        <button
+                          type="button"
+                          onClick={() => handleCategorySelect("Beauty", true)}
+                          className="block w-full overflow-hidden rounded-xl border border-white/15 shadow-lg cursor-pointer"
+                        >
+                          <img
+                            src="/banners/banner-4.jpg"
+                            alt="Must-Have Beauty Under ₹499"
+                            loading="lazy"
+                            className="block h-full w-full object-cover"
+                          />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Batch 3: Remaining Products */}
+                {filteredProducts.length > 12 &&
+                  renderProductGrid(filteredProducts.slice(12))}
               </div>
             )}
 
@@ -1357,6 +1492,8 @@ const HomePage = () => {
                 category={item.category}
                 rating={item.rating}
                 badge={item.badge}
+                compareAtPrice={item.compareAtPrice}
+                flashSaleEndsAt={item.flashSaleEndsAt}
                 onQuickView={() => handleOpenQuickView(item)}
               />
             ))}

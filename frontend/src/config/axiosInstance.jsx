@@ -7,8 +7,35 @@ import {
 } from "../store/features/uiSlice";
 
 const API_URL = import.meta.env.VITE_API_URL;
+const AUTH_TOKEN_KEY = "auth_token";
 const MAX_GET_RETRIES = 2;
 const RETRYABLE_STATUSES = new Set([502, 503, 504]);
+
+const getStoredToken = () => {
+  try {
+    return localStorage.getItem(AUTH_TOKEN_KEY);
+  } catch {
+    return null;
+  }
+};
+
+const setStoredToken = (token) => {
+  try {
+    if (token) {
+      localStorage.setItem(AUTH_TOKEN_KEY, token);
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+};
+
+const clearStoredToken = () => {
+  try {
+    localStorage.removeItem(AUTH_TOKEN_KEY);
+  } catch {
+    // Ignore storage access errors
+  }
+};
 
 export const axiosInstance = axios.create({
   baseURL: API_URL || "https://zafirah-e-com.onrender.com/api",
@@ -34,6 +61,10 @@ const shouldRetryGetRequest = (error) => {
 
 axiosInstance.interceptors.request.use(
   (config) => {
+    const token = getStoredToken();
+    if (token && !config.headers?.Authorization) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
     if (!config._isRetry && !config.skipLoader) {
       store.dispatch(startRequestLoader());
     }
@@ -49,6 +80,12 @@ axiosInstance.interceptors.request.use(
 
 axiosInstance.interceptors.response.use(
   (response) => {
+    if (response.data?.token) {
+      setStoredToken(response.data.token);
+    }
+    if (response.config?.url?.includes("/auth/user/logout")) {
+      clearStoredToken();
+    }
     if (!response.config?.skipLoader) {
       store.dispatch(endRequestLoader());
     }
@@ -60,6 +97,10 @@ axiosInstance.interceptors.response.use(
       error.config._isRetry = true;
       await delay(1500 * error.config._retryCount);
       return axiosInstance(error.config);
+    }
+
+    if (error.response?.status === 401) {
+      clearStoredToken();
     }
 
     if (!error.config?.skipLoader) {

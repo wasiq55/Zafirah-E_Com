@@ -37,6 +37,7 @@ const AiShoppingAssistant = () => {
   ]);
 
   const scrollRef = useRef(null);
+  const intentContextRef = useRef({});
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -45,14 +46,24 @@ const AiShoppingAssistant = () => {
   }, [messages, isOpen]);
 
   const ensureCatalogLoaded = async () => {
-    if (catalogCache.length > 0) return catalogCache;
+    if (catalogCache.length > 0) return { list: catalogCache, failed: false };
     try {
-      const res = await fetchAllProducts("", 1, 50, "");
-      const list = res?.products || [];
-      setCatalogCache(list);
-      return list;
+      const allProducts = [];
+      let page = 1;
+      let hasNext = true;
+
+      while (hasNext && page <= 5) {
+        const res = await fetchAllProducts("", page, 50, "");
+        const batch = res?.products || [];
+        allProducts.push(...batch);
+        hasNext = Boolean(res?.pagination?.hasNext);
+        page += 1;
+      }
+
+      setCatalogCache(allProducts);
+      return { list: allProducts, failed: false };
     } catch {
-      return [];
+      return { list: [], failed: true };
     }
   };
 
@@ -70,8 +81,20 @@ const AiShoppingAssistant = () => {
     if (!promptText) setInput("");
     setIsThinking(true);
 
-    const catalog = await ensureCatalogLoaded();
-    const { matches, summary } = parseShoppingIntent(query, catalog);
+    const { list: catalog, failed } = await ensureCatalogLoaded();
+    let matches = [];
+    let summary = "";
+
+    if (failed) {
+      summary = "I couldn't reach the product catalog right now. Please try again in a moment.";
+    } else {
+      const result = parseShoppingIntent(query, catalog, intentContextRef.current);
+      matches = result.matches;
+      summary = result.summary;
+      if (result.nextContext) {
+        intentContextRef.current = result.nextContext;
+      }
+    }
 
     setTimeout(() => {
       setMessages((prev) => [
@@ -202,6 +225,10 @@ const AiShoppingAssistant = () => {
                           </p>
                           <p className="text-[11px] font-semibold text-stone-600">
                             ₹{Number(prod?.price?.amount || 0).toLocaleString("en-IN")}
+                            <span className="ml-1.5 font-normal text-stone-400">
+                              • ★ {prod.rating || 4.8} •{" "}
+                              {(prod.stock || 0) > 0 ? "In stock" : "Out of stock"}
+                            </span>
                           </p>
                         </div>
                         <button

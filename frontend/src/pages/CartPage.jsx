@@ -9,18 +9,20 @@ import {
   clearCoupon,
 } from "../store/features/cartSlice";
 import * as CartApi from "../api/CartApi";
+import { validateCouponCode } from "../api/PaymentAPI";
 import { calculateOrderPricing } from "../utils/pricing";
 import { toast } from "react-toastify";
 
 const CartPage = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const { items, totalItems, totalPrice, couponCode, loading } = useSelector(
+  const { items, totalItems, totalPrice, couponCode, couponMeta, loading } = useSelector(
     (state) => state.cart
   );
   const { isLoggedIn } = useSelector((state) => state.auth);
   const [couponInput, setCouponInput] = useState(couponCode || "");
-  const pricing = calculateOrderPricing(totalPrice, couponCode);
+  const [applyingCoupon, setApplyingCoupon] = useState(false);
+  const pricing = calculateOrderPricing(totalPrice, couponCode, couponMeta);
 
   useEffect(() => {
     if (isLoggedIn) {
@@ -83,15 +85,25 @@ const CartPage = () => {
     navigate("/checkout");
   };
 
-  const handleApplyCoupon = (e) => {
+  const handleApplyCoupon = async (e) => {
     e.preventDefault();
     const code = couponInput.trim().toUpperCase();
-    if (code !== "ZAFIRAH15") {
-      toast.error("Invalid coupon code. Try ZAFIRAH15 for 15% off!");
+    if (!code) {
+      toast.info("Enter a promo code (e.g. ZAFIRAH15)");
       return;
     }
-    dispatch(applyCoupon(code));
-    toast.success("Coupon ZAFIRAH15 applied! 15% off");
+    try {
+      setApplyingCoupon(true);
+      const res = await validateCouponCode(code, totalPrice, totalItems);
+      dispatch(applyCoupon(res));
+      toast.success(res.message || `${res.code} applied!`);
+    } catch (error) {
+      toast.error(
+        error.response?.data?.message || "Invalid coupon code. Try ZAFIRAH15!"
+      );
+    } finally {
+      setApplyingCoupon(false);
+    }
   };
 
   if (!isLoggedIn) {
@@ -318,14 +330,15 @@ const CartPage = () => {
                     />
                     <button
                       type="submit"
-                      className="rounded-lg bg-stone-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-stone-800 cursor-pointer"
+                      disabled={applyingCoupon}
+                      className="rounded-lg bg-stone-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-stone-800 disabled:opacity-50 cursor-pointer"
                     >
-                      Apply
+                      {applyingCoupon ? "..." : "Apply"}
                     </button>
                   </div>
                   {pricing.isValidCoupon ? (
                     <div className="flex items-center justify-between text-xs text-emerald-700">
-                      <span>Code <strong>{pricing.couponCode}</strong> applied (15% off)</span>
+                      <span>Code <strong>{pricing.couponCode}</strong> applied (-₹{pricing.discountAmount.toLocaleString("en-IN")})</span>
                       <button
                         type="button"
                         onClick={() => {

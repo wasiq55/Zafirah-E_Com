@@ -68,6 +68,13 @@ export const updateProduct = async (id, data) => {
   return res.data;
 };
 
+export const updateProductStock = async (id, stock) => {
+  const res = await axiosInstance.patch(`/products/update-stock/${id}`, {
+    stock,
+  });
+  return res.data;
+};
+
 export const deleteProduct = async (id) => {
   const res = await axiosInstance.delete(`/products/delete-product/${id}`);
   return res.data;
@@ -75,5 +82,33 @@ export const deleteProduct = async (id) => {
 
 export const addProductReview = async (id, review) => {
   const res = await axiosInstance.post(`/products/${id}/reviews`, review);
+  return res.data;
+};
+
+export const fetchStudioStorefront = async (sellerId) => {
+  const res = await axiosInstance.get(`/products/studio/${sellerId}`);
+  return res.data;
+};
+
+export const askProductQuestion = async (id, question) => {
+  const res = await axiosInstance.post(`/products/${id}/questions`, { question });
+  return res.data;
+};
+
+export const answerProductQuestion = async (productId, questionId, answer) => {
+  const res = await axiosInstance.patch(
+    `/products/${productId}/questions/${questionId}/answer`,
+    { answer }
+  );
+  return res.data;
+};
+
+export const fetchSellerQuestions = async () => {
+  const res = await axiosInstance.get("/products/seller-questions");
+  return res.data;
+};
+
+export const subscribeStockAlert = async (id, email) => {
+  const res = await axiosInstance.post(`/products/${id}/stock-alert`, { email });
   return res.data;
 };

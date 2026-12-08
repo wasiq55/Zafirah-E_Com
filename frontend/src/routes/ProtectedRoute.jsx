@@ -6,7 +6,7 @@ const ProtectedRoute = ({ children }) => {
 
   if (isLoading) return <p>Loading...</p>;
 
-  if (!isLoggedIn || !user) return <Navigate path={"/auth"} />;
+  if (!isLoggedIn || !user) return <Navigate to="/auth" replace />;
 
   return children;
 };

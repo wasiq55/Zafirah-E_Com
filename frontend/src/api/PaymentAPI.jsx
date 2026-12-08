@@ -17,3 +17,12 @@ export const createOrder = async (data) => {
     throw error;
   }
 };
+
+export const validateCouponCode = async (code, subtotal, itemCount = 1) => {
+  const res = await axiosInstance.post("/payment/validate-coupon", {
+    code,
+    subtotal,
+    itemCount,
+  });
+  return res.data;
+};

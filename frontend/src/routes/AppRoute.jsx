@@ -10,6 +10,8 @@ import Wishlist from "../pages/Wishlist";
 import Checkout from "../pages/Checkout";
 import OrderSuccess from "../pages/OrderSuccess";
 import Orders from "../pages/Orders";
+import StudioStorefront from "../pages/StudioStorefront";
+import Moodboard from "../pages/Moodboard";
 
 const AuthRoute = () => {
   return (
@@ -17,6 +19,8 @@ const AuthRoute = () => {
       <Route path="/" element={<HomePage />} />
       <Route path="/auth" element={<AuthPage />} />
       <Route path="/product-detail/:id" element={<ProductDetail />} />
+      <Route path="/studio/:sellerId" element={<StudioStorefront />} />
+      <Route path="/moodboard" element={<Moodboard />} />
       <Route path="/wishlist" element={<Wishlist/>} />
       <Route path="/checkout" element={<Checkout />} />
       <Route

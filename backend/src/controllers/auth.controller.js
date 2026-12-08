@@ -3,13 +3,10 @@ const paymentModel = require("../models/payment.model");
 const productModel = require("../models/product.model");
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
-
-// Helper function to sanitize user object by removing password
-const sanitizeUser = (user) => {
-  const safe = user.toObject();
-  delete safe.password;
-  return safe;
-};
+const {
+  sanitizeUser,
+  AUTH_COOKIE_OPTIONS,
+} = require("../middlewares/auth.middleware");
 
 const registerUser = async (req, res) => {
   try {
@@ -53,14 +50,12 @@ const registerUser = async (req, res) => {
 
     const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET);
 
-    res.cookie("token", token, {
-      httpOnly: true,
-      secure: true,
-      sameSite: "None",
-    });
+    res.cookie("token", token, AUTH_COOKIE_OPTIONS);
 
     res.status(201).json({
       message: "User registered successfully",
+      user: sanitizeUser(user),
+      token,
     });
   } catch (error) {
     console.error("Error in registerUser:", error);
@@ -100,15 +95,12 @@ async function loginUser(req, res) {
 
     const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET);
 
-    res.cookie("token", token, {
-      httpOnly: true,
-      secure: true,
-      sameSite: "None",
-    });
+    res.cookie("token", token, AUTH_COOKIE_OPTIONS);
 
     res.status(200).json({
       message: "user logged in successfully",
       user: sanitizeUser(user),
+      token,
     });
   } catch (error) {
     console.error("Error in loginUser:", error);
@@ -167,15 +159,12 @@ async function registerSeller(req, res) {
 
     const token = jwt.sign({ id: seller._id }, process.env.JWT_SECRET);
 
-    res.cookie("token", token, {
-      httpOnly: true,
-      secure: true,
-      sameSite: "None",
-    });
+    res.cookie("token", token, AUTH_COOKIE_OPTIONS);
 
     res.status(201).json({
       message: "Seller registered successfully!",
       seller: sanitizeUser(seller),
+      token,
     });
   } catch (error) {
     console.error("Error in registerSeller:", error);
@@ -215,15 +204,12 @@ async function loginSeller(req, res) {
 
     const token = jwt.sign({ id: seller._id }, process.env.JWT_SECRET);
 
-    res.cookie("token", token, {
-      httpOnly: true,
-      secure: true,
-      sameSite: "None",
-    });
+    res.cookie("token", token, AUTH_COOKIE_OPTIONS);
 
     res.status(200).json({
       message: "Seller logged in successfully",
       seller: sanitizeUser(seller),
+      token,
     });
   } catch (error) {
     console.error("Error in loginSeller:", error);
@@ -235,7 +221,7 @@ async function loginSeller(req, res) {
 
 async function logoutUser(req, res) {
   try {
-    res.clearCookie("token");
+    res.clearCookie("token", AUTH_COOKIE_OPTIONS);
     res.status(200).json({
       message: "User logged out successfully",
     });
@@ -339,6 +325,70 @@ async function updateUserProfile(req, res) {
   }
 }
 
+async function updateSellerProfile(req, res) {
+  try {
+    const sellerId = req.seller._id;
+    const { username, fullname, sellerProfile } = req.body;
+
+    if (username && username.trim()) {
+      const existingUser = await userModel.findOne({
+        username: username.trim(),
+        _id: { $ne: sellerId },
+      });
+      if (existingUser) {
+        return res.status(422).json({
+          message: "Username already exists",
+        });
+      }
+    }
+
+    const updateData = {};
+    if (username && username.trim()) updateData.username = username.trim();
+    if (fullname && typeof fullname === "object") {
+      updateData.fullname = {
+        firstName: (fullname.firstName || "").trim(),
+        lastName: (fullname.lastName || "").trim(),
+      };
+    }
+    if (sellerProfile && typeof sellerProfile === "object") {
+      const allowedFields = [
+        "storeName",
+        "tagline",
+        "bio",
+        "supportEmail",
+        "supportPhone",
+        "city",
+        "state",
+      ];
+      for (const field of allowedFields) {
+        if (sellerProfile[field] !== undefined) {
+          updateData[`sellerProfile.${field}`] = String(sellerProfile[field]).trim();
+        }
+      }
+    }
+
+    const seller = await userModel.findByIdAndUpdate(
+      sellerId,
+      { $set: updateData },
+      { new: true }
+    );
+
+    if (!seller) {
+      return res.status(404).json({ message: "Seller not found" });
+    }
+
+    return res.status(200).json({
+      message: "Studio settings saved successfully",
+      seller: sanitizeUser(seller),
+    });
+  } catch (error) {
+    console.error("Error in updateSellerProfile:", error);
+    return res.status(500).json({
+      message: "Internal Server Error",
+    });
+  }
+}
+
 module.exports = {
   registerUser,
   loginUser,
@@ -348,4 +398,5 @@ module.exports = {
   updateUserRole,
   getUserPurchases,
   updateUserProfile,
+  updateSellerProfile,
 };

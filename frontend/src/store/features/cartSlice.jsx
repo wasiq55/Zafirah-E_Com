@@ -8,6 +8,15 @@ const loadCoupon = () => {
   }
 };
 
+const loadCouponMeta = () => {
+  try {
+    const raw = localStorage.getItem("zafirah_coupon_meta");
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+};
+
 export const cartSlice = createSlice({
   name: "cart",
   initialState: {
@@ -15,6 +24,7 @@ export const cartSlice = createSlice({
     totalItems: 0,
     totalPrice: 0,
     couponCode: loadCoupon(),
+    couponMeta: loadCouponMeta(),
     loading: false,
     error: null,
     isDrawerOpen: false,
@@ -109,18 +119,32 @@ export const cartSlice = createSlice({
       state.isDrawerOpen = false;
     },
     applyCoupon: (state, action) => {
-      const code = (action.payload || "").trim().toUpperCase();
+      const payload = action.payload;
+      const code =
+        typeof payload === "string"
+          ? payload.trim().toUpperCase()
+          : (payload?.code || "").trim().toUpperCase();
+      const meta = typeof payload === "object" && payload ? payload : null;
+
       state.couponCode = code;
+      state.couponMeta = meta;
       try {
         localStorage.setItem("zafirah_coupon", code);
+        if (meta) {
+          localStorage.setItem("zafirah_coupon_meta", JSON.stringify(meta));
+        } else {
+          localStorage.removeItem("zafirah_coupon_meta");
+        }
       } catch {
         // Ignore storage error
       }
     },
     clearCoupon: (state) => {
       state.couponCode = "";
+      state.couponMeta = null;
       try {
         localStorage.removeItem("zafirah_coupon");
+        localStorage.removeItem("zafirah_coupon_meta");
       } catch {
         // Ignore storage error
       }

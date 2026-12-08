@@ -135,6 +135,9 @@ const Navbar = () => {
               <Link to="/wishlist" className={`${navLinkClass("/wishlist")} whitespace-nowrap`}>
                 Saved
               </Link>
+              <Link to="/moodboard" className={`${navLinkClass("/moodboard")} whitespace-nowrap`}>
+                Style Board
+              </Link>
               {isLoggedIn && (
                 <Link to="/orders" className={`${navLinkClass("/orders")} whitespace-nowrap`}>
                   Orders
@@ -371,6 +374,13 @@ const Navbar = () => {
                 className="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium text-stone-800 hover:bg-stone-100"
               >
                 Saved Wishlist
+              </Link>
+              <Link
+                to="/moodboard"
+                onClick={closeMobileMenu}
+                className="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium text-stone-800 hover:bg-stone-100"
+              >
+                Style Board
               </Link>
               {isLoggedIn && (
                 <Link

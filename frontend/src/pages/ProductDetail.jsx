@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useParams, useNavigate } from "react-router";
+import { Link, useParams, useNavigate } from "react-router";
 import {
   Heart,
   Minus,
@@ -21,12 +21,18 @@ import {
   Sparkles,
   Ruler,
   ShoppingBag,
+  Scale,
+  Bell,
+  Store,
+  Clock,
 } from "lucide-react";
 import { recommendClothingSize } from "../utils/aiShopping";
 import {
   addProductReview,
+  askProductQuestion,
   fetchAllProducts,
   fetchProductDetail,
+  subscribeStockAlert,
 } from "../api/ProductApi";
 import ProductCard from "../components/ProductCard";
 import { createOrder } from "../api/PaymentAPI";
@@ -35,10 +41,12 @@ import { axiosInstance } from "../config/axiosInstance";
 import { useDispatch, useSelector } from "react-redux";
 import {
   addToCart as addToCartAction,
+  applyCoupon,
   openCartDrawer,
   setLoading as setCartLoading,
 } from "../store/features/cartSlice";
 import { toggleWishlist } from "../store/features/wishlistSlice";
+import { toggleCompare } from "../store/features/compareSlice";
 import { addRecentlyViewed } from "../utils/recentlyViewed";
 import { toast } from "react-toastify";
 
@@ -127,6 +135,11 @@ const ProductDetail = () => {
     comment: "",
   });
   const [customReviews, setCustomReviews] = useState([]);
+  const [alertEmail, setAlertEmail] = useState("");
+  const [subscribingAlert, setSubscribingAlert] = useState(false);
+
+  const compareItems = useSelector((state) => state.compare.items);
+  const isCompared = compareItems.some((item) => item._id === id);
 
   const [loading, setLoading] = useState(true);
   const [addingToCart, setAddingToCart] = useState(false);
@@ -369,7 +382,32 @@ const ProductDetail = () => {
   const originalMrp = useMemo(() => {
     const amount = Number(product?.price?.amount || 0);
     if (!amount) return 0;
+    if (Number(product?.compareAtPrice || 0) > amount) {
+      return Number(product.compareAtPrice);
+    }
     return Math.round((amount * 1.35) / 100) * 100 - 1;
+  }, [product]);
+
+  const isFlashSaleActive = useMemo(() => {
+    return (
+      product?.flashSaleEndsAt &&
+      new Date(product.flashSaleEndsAt) > new Date()
+    );
+  }, [product]);
+
+  const dbQuestionsList = useMemo(() => {
+    return Array.isArray(product?.questions)
+      ? product.questions.map((item) => ({
+          id: item._id,
+          q: item.question,
+          a:
+            item.answer ||
+            "Awaiting seller reply — our studio usually responds within 24 hours.",
+          author: item.author,
+          answeredBy: item.answeredBy,
+          isPending: !item.answer,
+        }))
+      : [];
   }, [product]);
 
   const skuCode = useMemo(() => {
@@ -450,18 +488,34 @@ const ProductDetail = () => {
     });
   };
 
-  const handleAskQuestion = (e) => {
+  const handleAskQuestion = async (e) => {
     e.preventDefault();
     const q = questionInput.trim();
     if (!q) {
       toast.error("Please enter your question first");
       return;
     }
+
+    if (isLoggedIn) {
+      try {
+        const res = await askProductQuestion(id, q);
+        setProduct((prev) =>
+          prev ? { ...prev, questions: res.questions || prev.questions } : prev
+        );
+        setQuestionInput("");
+        toast.success("Question sent to the seller!");
+        return;
+      } catch (err) {
+        toast.error(err.response?.data?.message || "Could not submit question");
+        return;
+      }
+    }
+
     const created = {
       id: `qna-${Date.now()}`,
       q,
-      a: "Thank you for asking! Our studio team typically replies within 24 hours. All specs match the listing details.",
-      author: user?.username || "Shopper",
+      a: "Sign in to submit questions directly to the studio seller. Standard responses arrive within 24 hours.",
+      author: "Shopper",
     };
     const updated = [created, ...customQuestions];
     setCustomQuestions(updated);
@@ -472,6 +526,25 @@ const ProductDetail = () => {
     }
     setQuestionInput("");
     toast.success("Question posted!");
+  };
+
+  const handleStockAlertSubmit = async (e) => {
+    e.preventDefault();
+    const targetEmail = (alertEmail || user?.email || "").trim();
+    if (!targetEmail) {
+      toast.error("Please enter an email address");
+      return;
+    }
+    try {
+      setSubscribingAlert(true);
+      const res = await subscribeStockAlert(id, targetEmail);
+      toast.success(res.message || "Subscribed for back-in-stock alerts!");
+      setAlertEmail("");
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Could not subscribe");
+    } finally {
+      setSubscribingAlert(false);
+    }
   };
 
   const handleAddBundleToCart = async () => {
@@ -496,8 +569,15 @@ const ProductDetail = () => {
         await CartApi.addToCart(item._id, 1);
         dispatch(addToCartAction({ product: item, quantity: 1 }));
       }
+      if (selected.length >= 2) {
+        dispatch(applyCoupon("BUNDLE10"));
+      }
       dispatch(openCartDrawer());
-      toast.success(`Added ${selected.length} bundle item(s) to bag!`);
+      toast.success(
+        selected.length >= 2
+          ? `Added ${selected.length} bundle items + applied BUNDLE10 (10% off)!`
+          : `Added ${selected.length} bundle item(s) to bag!`
+      );
     } catch (err) {
       toast.error(err.response?.data?.message || "Failed to add bundle");
     } finally {
@@ -837,8 +917,8 @@ const ProductDetail = () => {
               </button>
             </div>
 
-            {/* Price + MRP Strikethrough */}
-            <div className="mt-4 flex items-baseline gap-3">
+            {/* Price + MRP Strikethrough + Flash Sale */}
+            <div className="mt-4 flex flex-wrap items-baseline gap-3">
               <span className="text-2xl font-bold text-[#2C1810]">
                 {formatPrice(product.price)}
               </span>
@@ -847,7 +927,44 @@ const ProductDetail = () => {
                   ₹{originalMrp.toLocaleString("en-IN")}
                 </span>
               )}
+              {isFlashSaleActive && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#3B1D0E] px-2.5 py-0.5 text-[11px] font-bold text-[#F2B23E]">
+                  <Clock className="h-3 w-3" />
+                  Flash Sale Ends{" "}
+                  {new Date(product.flashSaleEndsAt).toLocaleDateString("en-IN", {
+                    day: "numeric",
+                    month: "short",
+                  })}
+                </span>
+              )}
             </div>
+
+            {/* Studio Seller Link Card */}
+            {product.seller?._id && (
+              <Link
+                to={`/studio/${product.seller._id}`}
+                className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-stone-200 bg-[#FAF9F7] px-3.5 py-2.5 transition hover:border-stone-400"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#3B1D0E] text-[#F2B23E]">
+                    <Store className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-stone-400">
+                      Sold by Studio
+                    </p>
+                    <p className="truncate text-xs font-bold text-stone-900">
+                      {product.seller?.sellerProfile?.storeName ||
+                        product.seller?.username ||
+                        "Zafirah Studio"}
+                    </p>
+                  </div>
+                </div>
+                <span className="shrink-0 text-[11px] font-semibold text-[#3B1D0E] underline underline-offset-4">
+                  Visit Store
+                </span>
+              </Link>
+            )}
 
             {/* Short Description */}
             <p className="mt-4 text-sm leading-relaxed text-stone-600">
@@ -1037,7 +1154,56 @@ const ProductDetail = () => {
                   className={`h-4 w-4 ${isWishlisted ? "fill-current" : ""}`}
                 />
               </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  dispatch(toggleCompare(product));
+                  toast.info(
+                    isCompared ? "Removed from comparison" : "Added to comparison"
+                  );
+                }}
+                aria-label="Compare product"
+                title={isCompared ? "Remove from compare" : "Compare product"}
+                className={`flex h-11 w-11 items-center justify-center border transition cursor-pointer ${
+                  isCompared
+                    ? "border-[#3B1D0E] bg-[#3B1D0E] text-white"
+                    : "border-stone-300 bg-white text-stone-700 hover:border-stone-900"
+                }`}
+              >
+                <Scale className="h-4 w-4" />
+              </button>
             </div>
+
+            {/* Back in Stock Alert when Sold Out */}
+            {product.stock <= 0 && (
+              <form
+                onSubmit={handleStockAlertSubmit}
+                className="mt-4 rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 space-y-2"
+              >
+                <p className="flex items-center gap-1.5 text-xs font-bold text-amber-900">
+                  <Bell className="h-3.5 w-3.5" />
+                  Notify Me When Back in Stock
+                </p>
+                <div className="flex gap-2">
+                  <input
+                    type="email"
+                    required
+                    value={alertEmail || user?.email || ""}
+                    onChange={(e) => setAlertEmail(e.target.value)}
+                    placeholder="Enter your email address"
+                    className="min-w-0 flex-1 rounded-lg border border-amber-200 bg-white px-3 py-2 text-xs outline-none focus:border-stone-900"
+                  />
+                  <button
+                    type="submit"
+                    disabled={subscribingAlert}
+                    className="rounded-lg bg-stone-900 px-4 py-2 text-xs font-semibold text-white hover:bg-stone-800 disabled:opacity-50 cursor-pointer"
+                  >
+                    {subscribingAlert ? "Saving..." : "Notify Me"}
+                  </button>
+                </div>
+              </form>
+            )}
 
             {/* Pincode Delivery Checker & Trust Strip */}
             <div className="mt-6 rounded-xl border border-stone-200 bg-[#F7F6F4] p-4 space-y-3">
@@ -1138,7 +1304,7 @@ const ProductDetail = () => {
             { id: "review", label: `Review (${ratingStats.total})` },
             {
               id: "qna",
-              label: `Q&A (${DEFAULT_FAQS.length + customQuestions.length})`,
+              label: `Q&A (${dbQuestionsList.length + DEFAULT_FAQS.length + customQuestions.length})`,
             },
           ].map((tab) => {
             const active = activeTab === tab.id;
@@ -1477,7 +1643,7 @@ const ProductDetail = () => {
             </form>
 
             <div className="divide-y divide-stone-200 rounded-xl border border-stone-200 bg-white">
-              {[...customQuestions, ...DEFAULT_FAQS].map((item, idx) => {
+              {[...dbQuestionsList, ...customQuestions, ...DEFAULT_FAQS].map((item, idx) => {
                 const isOpen = openFaqIndex === idx;
                 return (
                   <div key={item.id || idx} className="p-4">
@@ -1498,9 +1664,16 @@ const ProductDetail = () => {
                       />
                     </button>
                     {isOpen && (
-                      <p className="mt-2.5 text-xs leading-relaxed text-stone-600">
-                        A: {item.a}
-                      </p>
+                      <div className="mt-2.5 space-y-1">
+                        <p className="text-xs leading-relaxed text-stone-600">
+                          A: {item.a}
+                        </p>
+                        {item.answeredBy && (
+                          <p className="text-[11px] font-semibold text-emerald-700">
+                            Answered by {item.answeredBy}
+                          </p>
+                        )}
+                      </div>
                     )}
                   </div>
                 );
@@ -1579,13 +1752,24 @@ const ProductDetail = () => {
                 <p className="text-xs text-stone-500">
                   Bundle Total ({bundleSelectedIds.length} selected)
                 </p>
-                <p className="text-2xl font-bold text-[#2C1810]">
-                  ₹{bundleTotal.toLocaleString("en-IN")}
-                </p>
+                <div className="flex items-baseline gap-2">
+                  <p className="text-2xl font-bold text-[#2C1810]">
+                    ₹
+                    {(bundleSelectedIds.length >= 2
+                      ? Math.round(bundleTotal * 0.9)
+                      : bundleTotal
+                    ).toLocaleString("en-IN")}
+                  </p>
+                  {bundleSelectedIds.length >= 2 && (
+                    <span className="text-xs text-stone-400 line-through">
+                      ₹{bundleTotal.toLocaleString("en-IN")}
+                    </span>
+                  )}
+                </div>
                 <p className="mt-0.5 text-[11px] text-emerald-700 font-medium">
-                  {bundleTotal >= 1499
-                    ? "Qualifies for Free Express Shipping"
-                    : "Combine items for Free Shipping over ₹1,499"}
+                  {bundleSelectedIds.length >= 2
+                    ? "10% BUNDLE10 savings unlocked automatically!"
+                    : "Select 2+ items for 10% BUNDLE10 discount"}
                 </p>
               </div>
               <button
@@ -1632,6 +1816,7 @@ const ProductDetail = () => {
                 id={item._id}
                 title={item.title}
                 images={item.images?.[0]}
+                secondaryImage={item.images?.[1]}
                 description={item.description}
                 price={item.price}
                 stock={item.stock}
