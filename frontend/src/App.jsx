@@ -3,6 +3,7 @@ import { useLocation } from "react-router";
 import Navbar from "./components/Navbar";
 import CartDrawer from "./components/CartDrawer";
 import CompareDrawer from "./components/CompareDrawer";
+import InstallAppPrompt from "./components/InstallAppPrompt";
 import AiShoppingAssistant from "./components/AiShoppingAssistant";
 import GlobalLoader from "./components/GlobalLoader";
 import AppRoute from "./routes/AppRoute";
@@ -90,6 +91,7 @@ const App = () => {
       <Navbar />
       <CartDrawer />
       <CompareDrawer />
+      <InstallAppPrompt />
       <AppRoute />
       <AiShoppingAssistant />
     </div>
